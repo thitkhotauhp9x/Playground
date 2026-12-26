@@ -172,7 +172,5 @@ def request_with_retry(
             retry_after if retry_after is not None else _backoff_seconds(attempt)
         )
         _OXFORD_RATE_LIMITER.defer_for(cooldown)
-        # defer_for coordinates all workers; this worker also waits before retrying.
-        _OXFORD_RATE_LIMITER.wait_for_slot()
 
     raise RuntimeError("Oxford request failed without a response")
