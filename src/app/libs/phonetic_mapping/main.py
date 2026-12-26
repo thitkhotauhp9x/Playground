@@ -11,7 +11,6 @@ from .inventory import PHONEME_MAPPING
 from .mapper import map_phonetic
 from .phonemes import get_phonemes, normalize_ipa, tokenize_ipa
 from .rendering import render_mapping_result
-from .reporting import format_mapping
 from .tokenizer import tokenize_spelling
 from .workers import process_words
 
