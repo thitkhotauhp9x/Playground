@@ -1,6 +1,6 @@
 import csv
 
-import app.libs.phonetic_mapping as phonetic_mapping
+import app.libs.phonetic_mapping.main as phonetic_mapping
 from app.libs.phonetic_mapping.reporting import format_mapping
 
 
