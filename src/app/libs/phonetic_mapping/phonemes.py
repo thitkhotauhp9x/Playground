@@ -1,0 +1,39 @@
+"""Normalize and tokenize the supported British-English IPA subset."""
+
+import regex as re
+
+_IPA_PATTERN = re.compile(
+    r"""
+    (?(DEFINE)
+        (?<long_vowel>iː|ɑː|uː|ɔː|ɜː)
+        (?<short_vowel>i|ɪ|ʌ|æ|ʊ|u|ɒ|e|ə)
+        (?<diphthong>eɪ|əʊ|aɪ|ɔɪ|aʊ|ɪə|eə|ʊə)
+        (?<consonant>tʃ|dʒ|p|b|t|d|k|g|f|v|θ|ð|s|z|ʃ|ʒ|h|m|n|ŋ|l|r|j|w)
+        (?<vowel>(?&diphthong)|(?&long_vowel)|(?&short_vowel))
+    )
+    (?&vowel)|(?&consonant)
+    """,
+    flags=re.VERBOSE,
+)
+
+
+def normalize_ipa(phonetic: str) -> str:
+    """Normalize case and remove common delimiters and stress markers.
+
+    This retains the engine's current supported-symbol behavior. Expanding IPA
+    coverage and rejecting unknown symbols are intentionally separate changes.
+    """
+    normalized = phonetic.lower()
+    for marker in ("/", "[", "]", "ˈ", "ˌ", " "):
+        normalized = normalized.replace(marker, "")
+    return normalized
+
+
+def tokenize_ipa(phonetic: str) -> list[str]:
+    """Extract supported phoneme tokens, preferring multi-character tokens."""
+    return _IPA_PATTERN.findall(normalize_ipa(phonetic))
+
+
+def get_phonemes(phonetic: str) -> list[str]:
+    """Backward-compatible name for tokenize_ipa."""
+    return tokenize_ipa(phonetic)
