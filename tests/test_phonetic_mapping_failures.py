@@ -110,7 +110,7 @@ def diagnose(word: str, ipa: str) -> Diagnostic:
 
 
 @pytest.mark.parametrize(("word", "ipa"), FAILED_PAIRS, ids=[p[0] for p in FAILED_PAIRS])
-def test_known_ipa_mapping_failure_is_reproduced_and_localized(
+def test_known_ipa_mapping_is_successful(
     word: str, ipa: str
 ) -> None:
     diagnostic = diagnose(word, ipa)
@@ -126,16 +126,7 @@ def test_known_ipa_mapping_failure_is_reproduced_and_localized(
         f"CANDIDATE_COUNTS_PER_GRAPHEME: {diagnostic.candidate_counts}\n"
     )
 
-    # The workflow artifact recorded these pairs as unmappable. If a future
-    # implementation starts mapping one, this test asks for review of its
-    # expected alignment rather than silently accepting the change.
-    assert diagnostic.stage != "failure-not-reproduced", diagnostic
-    assert diagnostic.stage in {
-        "ipa-tokenization-loss",
-        "unsupported-grapheme",
-        "no-candidate-for-grapheme",
-        "constraints-unsatisfiable",
-        "post-solver-or-selection",
-    }, diagnostic
-    assert map_phonetic(word, ipa) is None
+    # These are regression expectations: every known IPA pair must map.
+    # The diagnostic output above remains available when a mapping fails.
+    assert map_phonetic(word, ipa) is not None
 
