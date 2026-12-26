@@ -12,7 +12,7 @@ from app.libs.phonetic_mapping.processor import MappingResult
     [
         (None, 20, 4, 4),
         (None, 2, 8, 2),
-        (16, 20, 4, 8),
+        (16, 20, 4, 4),
         (8, 20, 2, 4),
         (2, 20, 8, 2),
         (None, 0, 8, 0),
@@ -56,6 +56,13 @@ def test_process_words_preserves_input_order_and_runs_concurrently(monkeypatch) 
     assert [result.word for result in results] == ["one", "two", "three", "four"]
     assert [result.index for result in results] == [1, 2, 3, 4]
     assert peak_active > 1
+    assert peak_active <= 4
+
+
+def test_process_words_clamps_requests_above_four(monkeypatch) -> None:
+    monkeypatch.setattr(workers.os, "cpu_count", lambda: 8)
+    _, effective_workers = workers.process_words(["a", "b", "c", "d", "e"], 99)
+    assert effective_workers == 4
 
 
 def test_process_words_empty_input() -> None:
