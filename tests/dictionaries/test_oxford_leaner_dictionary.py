@@ -1,5 +1,5 @@
-import requests
 import pytest
+import requests
 
 import app.libs.dictionaries.oxford_leaner_dictionary as oxford
 from app.libs.dictionaries.oxford_leaner_dictionary import OxfordLearnerDictionary
@@ -13,7 +13,9 @@ def test_hello_phonetic_br() -> None:
 def test_http_404_is_treated_as_missing_dictionary_entry(monkeypatch) -> None:
     response = requests.Response()
     response.status_code = 404
-    response.url = "https://www.oxfordlearnersdictionaries.com/definition/english/visuospatial"
+    response.url = (
+        "https://www.oxfordlearnersdictionaries.com/definition/english/visuospatial"
+    )
     response._content = b"<html><body>Page not found</body></html>"
     error = requests.HTTPError("404 Client Error", response=response)
 
