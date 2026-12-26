@@ -17,14 +17,17 @@ class MappingResult:
     phonetic: str
     mapping: str
     error: str | None = None
+    phonetic_alignment: tuple[tuple[str, str], ...] = ()
+    phonetic_variants: tuple[str, ...] = ()
 
 
 def process_word(item: tuple[int, str]) -> MappingResult:
     """Look up and map one word; isolate all per-word failures in its result."""
     index, word = item
     try:
-        phonetic = OxfordLearnerDictionary(word, timeout=20).phonetic_br()
-        if not phonetic:
+        dictionary = OxfordLearnerDictionary(word, timeout=20)
+        variants = tuple(dict.fromkeys(dictionary.phonetics_br()))
+        if not variants:
             return MappingResult(
                 index=index,
                 word=word,
@@ -32,12 +35,16 @@ def process_word(item: tuple[int, str]) -> MappingResult:
                 mapping="Mapping unavailable: British phonetic not found",
             )
 
-        mapping = format_mapping(map_phonetic(word.lower(), phonetic))
+        primary_ipa = variants[0]
+        alignment = map_phonetic(word.lower(), primary_ipa)
+        mapping = format_mapping(alignment)
         return MappingResult(
             index=index,
             word=word,
-            phonetic=phonetic,
+            phonetic=primary_ipa,
             mapping=mapping,
+            phonetic_alignment=tuple(alignment or ()),
+            phonetic_variants=variants,
         )
     except Exception as error:
         return MappingResult(
