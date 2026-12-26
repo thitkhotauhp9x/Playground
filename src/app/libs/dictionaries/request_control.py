@@ -9,16 +9,18 @@ from email.utils import parsedate_to_datetime
 from typing import Callable
 
 import requests
-from requests import Response, get
+from requests import Response
 
 RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 DEFAULT_MAX_ATTEMPTS = 3
-DEFAULT_MIN_REQUEST_INTERVAL = 0.5
+# No artificial delay by default. Set OXFORD_MIN_REQUEST_INTERVAL only when
+# an operator has evidence that a lower request rate is required.
+DEFAULT_MIN_REQUEST_INTERVAL = 0.0
 MAX_BACKOFF_SECONDS = 30.0
 
 
 class RequestRateLimiter:
-    """Ensure request starts are separated by at least a configured interval."""
+    """Optionally pace request starts and coordinate server-requested cooldowns."""
 
     def __init__(self, min_interval: float = DEFAULT_MIN_REQUEST_INTERVAL) -> None:
         if min_interval < 0:
@@ -26,21 +28,23 @@ class RequestRateLimiter:
         self.min_interval = min_interval
         self._lock = threading.Lock()
         self._next_request_at = 0.0
+        self._cooldown_until = 0.0
 
     def wait_for_slot(self) -> None:
-        """Wait until this request is allowed to start."""
+        """Reserve a request slot under lock, then sleep without blocking peers."""
         with self._lock:
             now = time.monotonic()
-            delay = max(0.0, self._next_request_at - now)
-            if delay:
-                time.sleep(delay)
-            self._next_request_at = time.monotonic() + self.min_interval
+            slot_at = max(now, self._next_request_at, self._cooldown_until)
+            self._next_request_at = slot_at + self.min_interval
+        delay = slot_at - now
+        if delay > 0:
+            time.sleep(delay)
 
     def defer_for(self, seconds: float) -> None:
-        """Pause all workers until a server-requested cooldown has elapsed."""
+        """Pause newly scheduled requests for a shared server-requested cooldown."""
         with self._lock:
-            self._next_request_at = max(
-                self._next_request_at,
+            self._cooldown_until = max(
+                self._cooldown_until,
                 time.monotonic() + max(0.0, seconds),
             )
 
@@ -111,6 +115,18 @@ def _configured_interval() -> float:
     return value
 
 
+_SESSION_LOCAL = threading.local()
+
+
+def _get_session() -> requests.Session:
+    """Return a reusable HTTP session owned by the current worker thread."""
+    session = getattr(_SESSION_LOCAL, "session", None)
+    if session is None:
+        session = requests.Session()
+        _SESSION_LOCAL.session = session
+    return session
+
+
 _OXFORD_RATE_LIMITER = RequestRateLimiter(_configured_interval())
 REQUEST_METRICS = RequestMetrics()
 
@@ -121,13 +137,13 @@ def request_with_retry(
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     request_get: Callable[..., Response] | None = None,
 ) -> Response:
-    """Send a paced GET request and retry transient HTTP/network failures."""
+    """Send a request using a thread-local pooled session and bounded retries."""
     if max_attempts < 1:
         raise ValueError("max_attempts must be at least 1")
 
-    get_request = request_get or get
     for attempt in range(max_attempts):
         _OXFORD_RATE_LIMITER.wait_for_slot()
+        get_request = request_get or _get_session().get
         try:
             response = get_request(
                 url,
@@ -156,5 +172,7 @@ def request_with_retry(
             retry_after if retry_after is not None else _backoff_seconds(attempt)
         )
         _OXFORD_RATE_LIMITER.defer_for(cooldown)
+        # defer_for coordinates all workers; this worker also waits before retrying.
+        _OXFORD_RATE_LIMITER.wait_for_slot()
 
     raise RuntimeError("Oxford request failed without a response")
