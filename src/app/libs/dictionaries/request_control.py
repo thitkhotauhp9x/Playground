@@ -11,7 +11,7 @@ from typing import Callable
 import requests
 from requests import Response, get
 
-RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_MIN_REQUEST_INTERVAL = 0.5
 MAX_BACKOFF_SECONDS = 30.0
