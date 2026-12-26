@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import re
+import regex as re
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
