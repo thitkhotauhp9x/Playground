@@ -151,15 +151,15 @@ def test_known_ipa_mapping_is_successful(
 ) -> None:
     diagnostic = diagnose(word, ipa)
     print(
-        "\\n"
-        f"WORD: {diagnostic.word}\\n"
-        f"IPA: {diagnostic.ipa}\\n"
-        f"FIRST_FAILING_STAGE: {diagnostic.stage}\\n"
-        f"DETAIL: {diagnostic.detail}\\n"
-        f"GRAPHEMES: {diagnostic.graphemes}\\n"
-        f"NORMALIZED_IPA: {diagnostic.normalized_ipa}\\n"
-        f"IPA_TOKENS: {diagnostic.ipa_tokens}\\n"
-        f"CANDIDATE_COUNTS_PER_GRAPHEME: {diagnostic.candidate_counts}\\n"
+        "\n"
+        f"WORD: {diagnostic.word}\n"
+        f"IPA: {diagnostic.ipa}\n"
+        f"FIRST_FAILING_STAGE: {diagnostic.stage}\n"
+        f"DETAIL: {diagnostic.detail}\n"
+        f"GRAPHEMES: {diagnostic.graphemes}\n"
+        f"NORMALIZED_IPA: {diagnostic.normalized_ipa}\n"
+        f"IPA_TOKENS: {diagnostic.ipa_tokens}\n"
+        f"CANDIDATE_COUNTS_PER_GRAPHEME: {diagnostic.candidate_counts}\n"
     )
 
     # Regression expectation: each recorded BrE IPA pair must be alignable.
