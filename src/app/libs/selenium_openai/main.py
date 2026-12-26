@@ -49,6 +49,10 @@ STOP_SELECTOR = (
 )
 
 
+class GuestAccessUnavailableError(RuntimeError):
+    """Raised when ChatGPT does not expose its guest composer to this browser."""
+
+
 def _create_driver() -> WebDriver:
     """Create an isolated Chrome session suitable for local and CI headless runs."""
     options = Options()
@@ -148,13 +152,24 @@ def ask(prompt: str) -> str:
                         }
                     )
 
+            title = driver.title
+            challenge_text = f"{title} {body_text}".lower()
+            if any(
+                marker in challenge_text
+                for marker in ("just a moment", "cloudflare", "verify you are human")
+            ):
+                raise GuestAccessUnavailableError(
+                    "ChatGPT guest access is temporarily unavailable to this automated "
+                    "browser because the site presented an anti-bot/human-verification "
+                    "challenge. No attempt was made to bypass it."
+                ) from exc
+
             raise RuntimeError(
                 "ChatGPT guest composer was not available. "
-                f"Page title={driver.title!r}; URL={driver.current_url!r}; "
+                f"Page title={title!r}; URL={driver.current_url!r}; "
                 f"visible inputs={visible_inputs!r}; "
                 f"body excerpt={body_text[:1800]!r}. "
-                "The guest experience may require sign-in, a human verification step, "
-                "or updated selectors."
+                "The guest experience may require sign-in or updated selectors."
             ) from exc
 
         previous_count = len(driver.find_elements(By.CSS_SELECTOR, ASSISTANT_SELECTOR))
