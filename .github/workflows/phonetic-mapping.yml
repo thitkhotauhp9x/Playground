@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   lookup:
-    name: Search words and export phonetic mapping CSV
+    name: Search words and export phonetic mapping reports
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -59,11 +59,12 @@ jobs:
             --snapshot "$OXFORD_CACHE_SNAPSHOT_PATH" \
             --database "$OXFORD_CACHE_PATH"
 
-      - name: Run concurrent regex lookup and export CSV
+      - name: Generate CSV and Markdown pronunciation reports
         env:
           REGEX: ${{ inputs.regex }}
           MAX_WORKERS: ${{ inputs.max_workers }}
           PHONETIC_MAPPING_CSV: phonetic-mapping-results.csv
+          PHONETIC_MAPPING_REPORT: phonetic-mapping-report.md
         run: |
           if [ -z "$REGEX" ]; then
             echo "::error::The regex input must not be empty."
@@ -74,6 +75,12 @@ jobs:
             exit 1
           fi
           poetry run python -m app.libs.phonetic_mapping.main "$REGEX" --max-workers "$MAX_WORKERS"
+
+      - name: Verify generated reports
+        if: ${{ success() }}
+        run: |
+          test -s phonetic-mapping-results.csv || { echo "::error::CSV report is missing or empty."; exit 1; }
+          test -s phonetic-mapping-report.md || { echo "::error::Markdown pronunciation report is missing or empty."; exit 1; }
 
       - name: Save updated Oxford SQLite cache snapshot
         if: ${{ always() && hashFiles('data/cache/oxford_cache.snapshot.db') != '' }}
@@ -87,7 +94,9 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: phonetic-mapping-csv
-          path: phonetic-mapping-results.csv
+          name: phonetic-mapping-reports
+          path: |
+            phonetic-mapping-results.csv
+            phonetic-mapping-report.md
           if-no-files-found: warn
           retention-days: 14

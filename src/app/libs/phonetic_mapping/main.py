@@ -13,6 +13,7 @@ from .inventory import PHONEME_MAPPING
 from .mapper import map_phonetic
 from .phonemes import get_phonemes, normalize_ipa, tokenize_ipa
 from .rendering import render_mapping_result
+from .reporting import render_pronunciation_report
 from .tokenizer import tokenize_spelling
 from .workers import process_words
 
@@ -25,7 +26,7 @@ CSV_HEADERS = ("No.", "English word", "Phonetic (BrE)", "Phonetic mapping")
 
 
 def main(regex: str | None = None, max_workers: int | None = None) -> None:
-    """Search English words by regex and export their phonetic mappings."""
+    """Search English words by regex and export phonetic mapping reports."""
     if regex is None:
         parser = argparse.ArgumentParser(
             description="Find English words by regex and export their phonetic mappings."
@@ -71,6 +72,12 @@ def main(regex: str | None = None, max_workers: int | None = None) -> None:
         writer.writerow(CSV_HEADERS)
         writer.writerows(rows)
 
+    report_path = Path(
+        os.environ.get("PHONETIC_MAPPING_REPORT", "phonetic-mapping-report.md")
+    )
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(render_pronunciation_report(regex, results), encoding="utf-8")
+
     with output_path.open("r", encoding="utf-8-sig", newline="") as csv_file:
         sys.stdout.write(csv_file.read())
 
@@ -90,13 +97,14 @@ def main(regex: str | None = None, max_workers: int | None = None) -> None:
             f"- **Cache errors:** {cache_metrics['cache_errors']}\n"
             f"- **Elapsed:** {elapsed_seconds:.2f}s\n"
             f"- **CSV file:** {output_path.name} (available in workflow artifacts)\n"
+            f"- **Pronunciation report:** {report_path.name} (available in workflow artifacts)\n"
         )
         with open(summary_path, "a", encoding="utf-8") as summary_file:
             summary_file.write(summary)
 
     if errors:
         raise SystemExit(
-            f"{errors} word(s) could not be processed; see the CSV artifact and log."
+            f"{errors} word(s) could not be processed; see the CSV and Markdown artifacts."
         )
 
 

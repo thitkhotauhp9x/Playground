@@ -7,8 +7,8 @@ def test_process_word_maps_successfully(monkeypatch) -> None:
             assert word == "cat"
             assert timeout == 20
 
-        def phonetic_br(self) -> str:
-            return "kæt"
+        def phonetics_br(self) -> tuple[str, ...]:
+            return ("kæt", "kæt")
 
     monkeypatch.setattr(processor, "OxfordLearnerDictionary", FakeOxfordDictionary)
     monkeypatch.setattr(
@@ -23,6 +23,8 @@ def test_process_word_maps_successfully(monkeypatch) -> None:
     assert result.word == "cat"
     assert result.phonetic == "kæt"
     assert result.mapping == "c → k; a → æ; t → t"
+    assert result.phonetic_alignment == (("c", "k"), ("a", "æ"), ("t", "t"))
+    assert result.phonetic_variants == ("kæt",)
     assert result.error is None
 
 
@@ -32,7 +34,6 @@ def test_process_word_isolates_lookup_failure(monkeypatch) -> None:
             raise TimeoutError("Oxford lookup timed out")
 
     monkeypatch.setattr(processor, "OxfordLearnerDictionary", FailingOxfordDictionary)
-
     result = processor.process_word((2, "failed"))
 
     assert result.index == 2
@@ -47,11 +48,10 @@ def test_process_word_handles_missing_pronunciation(monkeypatch) -> None:
         def __init__(self, word: str, timeout: int) -> None:
             pass
 
-        def phonetic_br(self) -> None:
-            return None
+        def phonetics_br(self) -> tuple[str, ...]:
+            return ()
 
     monkeypatch.setattr(processor, "OxfordLearnerDictionary", MissingOxfordDictionary)
-
     result = processor.process_word((1, "unknown"))
 
     assert result.phonetic == "Not found"

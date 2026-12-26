@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Optional
 
-import requests
 from bs4 import BeautifulSoup
+import requests
 from requests import Response
 
 from .oxford_cache import get_oxford_cache
@@ -58,11 +58,16 @@ class OxfordLearnerDictionary:
         response = get_definition(self.word, self.timeout)
         return BeautifulSoup(response.text, "html.parser")
 
-    def phonetic_br(self):
+    def phonetics_br(self) -> tuple[str, ...]:
+        """Return all BrE IPA variants in Oxford's displayed order."""
         results = self.soup.select("div.top-container div.phons_br span.phon")
-        if results:
-            return results[0].text
-        return None
+        variants = (item.get_text(strip=True) for item in results)
+        return tuple(dict.fromkeys(variant for variant in variants if variant))
+
+    def phonetic_br(self):
+        """Return the primary BrE IPA variant (backward-compatible API)."""
+        variants = self.phonetics_br()
+        return variants[0] if variants else None
 
     @property
     def main_column(self):
