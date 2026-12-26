@@ -35,7 +35,7 @@ def generate_candidates(
         choices = PHONEME_MAPPING.get(grapheme)
         if choices is None:
             raise ValueError(
-                f"No phoneme candidates configured for grapheme {grapheme!r}"
+                f"No phoneme candidates configured for letter {grapheme!r}"
             )
 
         grapheme_candidates: list[MappingCandidate] = []
