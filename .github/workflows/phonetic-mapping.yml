@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       max_workers:
-        description: "Maximum concurrent Oxford lookups (default: 4, hard cap: 8)"
+        description: "Maximum concurrent Oxford lookups (1-4, default: 4)"
         required: false
         default: 4
         type: number
@@ -45,13 +45,14 @@ jobs:
           REGEX: ${{ inputs.regex }}
           MAX_WORKERS: ${{ inputs.max_workers }}
           PHONETIC_MAPPING_CSV: phonetic-mapping-results.csv
+          OXFORD_MIN_REQUEST_INTERVAL: "0.5"
         run: |
           if [ -z "$REGEX" ]; then
             echo "::error::The regex input must not be empty."
             exit 1
           fi
-          if ! [[ "$MAX_WORKERS" =~ ^[0-9]+$ ]] || [ "$MAX_WORKERS" -lt 1 ] || [ "$MAX_WORKERS" -gt 8 ]; then
-            echo "::error::max_workers must be an integer between 1 and 8."
+          if ! [[ "$MAX_WORKERS" =~ ^[0-9]+$ ]] || [ "$MAX_WORKERS" -lt 1 ] || [ "$MAX_WORKERS" -gt 4 ]; then
+            echo "::error::max_workers must be an integer between 1 and 4."
             exit 1
           fi
           poetry run python -m app.libs.phonetic_mapping.main "$REGEX" --max-workers "$MAX_WORKERS"
