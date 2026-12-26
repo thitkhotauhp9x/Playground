@@ -7,7 +7,10 @@ from app.libs.svg_drawer.v1.models.svg import Svg
 from app.libs.svg_drawer.v1.states.checker_state import check
 from app.libs.svg_drawer.v1.states.drawer_state import draw_svg
 
-CHAT_MODEL = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+
+def get_chat_model() -> ChatOpenAI:
+    """Build the SVG chat model on demand, not while importing this module."""
+    return ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
 
 class SvgCreator:
@@ -33,7 +36,6 @@ class SvgCreator:
         )
         graph = builder.compile()
         output = graph.invoke(
-            GraphState(prompt=prompt, svg=Svg(), design=[prompt], chat_model=CHAT_MODEL)
+            GraphState(prompt=prompt, svg=Svg(), design=[prompt], chat_model=get_chat_model())
         )
-        svg = output["svg"]
-        return svg
+        return output["svg"]
