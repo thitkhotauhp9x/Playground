@@ -1,3 +1,4 @@
+import app.libs.phonetic_mapping as phonetic_mapping
 from app.libs.phonetic_mapping.reporting import format_mapping
 
 
@@ -17,3 +18,46 @@ def test_format_mapping_handles_missing_alignment() -> None:
 
 def test_format_mapping_handles_empty_alignment() -> None:
     assert format_mapping([]) == "Empty mapping"
+
+
+def test_main_uses_input_regex_and_writes_markdown_summary(
+    monkeypatch,
+    tmp_path,
+    capsys,
+) -> None:
+    received: dict[str, str] = {}
+
+    class FakeRegexDict:
+        def __init__(self, regex: str) -> None:
+            received["regex"] = regex
+
+        def find(self):
+            return iter(["cat"])
+
+    class FakeOxfordDictionary:
+        def __init__(self, word: str, timeout: int) -> None:
+            received["word"] = word
+            received["timeout"] = str(timeout)
+
+        def phonetic_br(self) -> str:
+            return "kæt"
+
+    monkeypatch.setattr(phonetic_mapping, "RegexDict", FakeRegexDict)
+    monkeypatch.setattr(
+        phonetic_mapping, "OxfordLearnerDictionary", FakeOxfordDictionary
+    )
+    monkeypatch.setattr(
+        phonetic_mapping,
+        "map_phonetic",
+        lambda word, phonetic: [("c", "k"), ("a", "æ"), ("t", "t")],
+    )
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+
+    phonetic_mapping.main("cat$")
+
+    output = capsys.readouterr().out
+    report = summary.read_text(encoding="utf-8")
+    assert received == {"regex": "cat$", "word": "cat", "timeout": "20"}
+    assert "| 1 | cat | kæt | c → k; a → æ; t → t |" in output
+    assert report == output
