@@ -38,7 +38,7 @@ jobs:
 
       - name: Install Poetry and Twine
         env:
-          POETRY_VERSION: "2.2.1"
+          POETRY_VERSION: "2.4.1"
         run: |
           python -m pip install --no-cache-dir "poetry==${POETRY_VERSION}" "twine>=6,<7"
           poetry --version
