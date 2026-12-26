@@ -1,3 +1,5 @@
+import csv
+
 import app.libs.phonetic_mapping as phonetic_mapping
 from app.libs.phonetic_mapping.reporting import format_mapping
 
@@ -20,7 +22,7 @@ def test_format_mapping_handles_empty_alignment() -> None:
     assert format_mapping([]) == "Empty mapping"
 
 
-def test_main_uses_input_regex_and_writes_markdown_summary(
+def test_main_uses_input_regex_and_writes_csv(
     monkeypatch,
     tmp_path,
     capsys,
@@ -51,13 +53,24 @@ def test_main_uses_input_regex_and_writes_markdown_summary(
         "map_phonetic",
         lambda word, phonetic: [("c", "k"), ("a", "æ"), ("t", "t")],
     )
+    csv_path = tmp_path / "results.csv"
     summary = tmp_path / "summary.md"
+    monkeypatch.setenv("PHONETIC_MAPPING_CSV", str(csv_path))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
 
     phonetic_mapping.main("cat$")
 
     output = capsys.readouterr().out
-    report = summary.read_text(encoding="utf-8")
+    with csv_path.open(encoding="utf-8-sig", newline="") as csv_file:
+        rows = list(csv.reader(csv_file))
+
     assert received == {"regex": "cat$", "word": "cat", "timeout": "20"}
-    assert "| 1 | cat | kæt | c → k; a → æ; t → t |" in output
-    assert report == output
+    assert rows == [
+        ["No.", "English word", "Phonetic (BrE)", "Phonetic mapping"],
+        ["1", "cat", "kæt", "c → k; a → æ; t → t"],
+    ]
+    assert output == csv_path.read_text(encoding="utf-8-sig")
+    summary_text = summary.read_text(encoding="utf-8")
+    assert "Words found:** 1" in summary_text
+    assert "CSV file:" in summary_text
+    assert "|" not in summary_text
