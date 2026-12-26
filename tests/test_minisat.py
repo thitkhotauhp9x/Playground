@@ -18,11 +18,17 @@ def test_int_to_binary_rejects_insufficient_width() -> None:
         raise AssertionError("Expected ValueError for insufficient bit width")
 
 
+def test_int_to_binary_zero_respects_requested_width() -> None:
+    assert int_to_binary(0, 4) == [False, False, False, False]
+
+
 def test_equal_number_to_integer() -> None:
     first, second = symbols("first second")
     number = Number([first, second])
 
     assert equal(number, 2) == And(first, Not(second))
+    assert equal(number, [True, False]) == And(first, Not(second))
+    assert equal(number, Number([first, second])) is True
 
 
 def test_select_exactly_one() -> None:
