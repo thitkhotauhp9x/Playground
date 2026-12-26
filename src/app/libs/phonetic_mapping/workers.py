@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from .processor import MappingResult, process_word
 
 DEFAULT_MAX_WORKERS = 4
-HARD_MAX_WORKERS = 8
+HARD_MAX_WORKERS = 4
 
 
 def resolve_max_workers(
@@ -14,7 +14,7 @@ def resolve_max_workers(
     task_count: int,
     cpu_count: int | None = None,
 ) -> int:
-    """Resolve a safe worker count bounded by configuration and workload."""
+    """Resolve a worker count that never exceeds four."""
     if task_count < 0:
         raise ValueError("task_count must not be negative")
     if requested is not None and requested < 1:
