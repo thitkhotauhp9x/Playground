@@ -1,6 +1,5 @@
 import inspect
 from functools import partial
-from typing import get_type_hints
 from collections.abc import Callable
 
 from langchain_core.messages import SystemMessage
@@ -16,9 +15,7 @@ def test_describe_arguments() -> None:
         func: Callable[P, R], *args: P.args, **kwargs: P.kwargs
     ) -> str:
         lines = []
-        for key, value in (
-            inspect.signature(func).bind(*args, **kwargs).arguments.items()
-        ):
+        for key, value in inspect.signature(func).bind(*args, **kwargs).arguments.items():
             lines.append(f"{key}={value}")
         return ", ".join(lines)
 
@@ -32,7 +29,6 @@ def test_system_decorator() -> None:
         return "goodbye"
 
     goodbye_message: SystemMessage = goodbye()
-    # system = dort(SystemMessage)
 
     system = partial(dort, SystemMessage)
 
@@ -41,9 +37,8 @@ def test_system_decorator() -> None:
         return "hello"
 
     hello_message: SystemMessage = hello()
-    import pdb
 
-    pdb.set_trace()
-
-    print(get_type_hints(system))
-    # print(get_type_hints(goodbye))
+    assert isinstance(goodbye_message, SystemMessage)
+    assert goodbye_message.content == "goodbye"
+    assert isinstance(hello_message, SystemMessage)
+    assert hello_message.content == "hello"

@@ -1,3 +1,4 @@
+import pytest
 from langchain_core.messages import BaseMessage, HumanMessage
 from rich.console import Console
 from rich.markdown import Markdown
@@ -5,6 +6,8 @@ from rich.markdown import Markdown
 from app.libs.meta_prompting.creators.prompt_template_creator import (
     PromptTemplateCreator,
 )
+
+pytestmark = pytest.mark.integration
 
 
 def test_draw_a_banana() -> None:

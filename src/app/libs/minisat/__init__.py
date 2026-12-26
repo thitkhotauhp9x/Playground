@@ -19,8 +19,12 @@ def group_by(items, key):
 
 
 def int_to_binary(number: int, length: int) -> list[bool]:
+    if length < 1:
+        raise ValueError("length must be >= 1")
+    if number < 0:
+        raise ValueError("number must be >= 0")
     if number == 0:
-        return [False]
+        return [False] * length
 
     remainder_list: list[bool] = []
     temp = number

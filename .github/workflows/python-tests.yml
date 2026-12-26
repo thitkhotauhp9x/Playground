@@ -1,0 +1,53 @@
+name: Python tests
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+      - "test/**"
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: Pytest (unit tests; integration tests excluded)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install Poetry
+        run: python -m pip install "poetry==2.4.1"
+
+      - name: Install project and development dependencies
+        run: poetry install --with dev --no-interaction --no-ansi
+
+      - name: Run unit tests and generate JUnit XML
+        run: |
+          mkdir -p test-results
+          poetry run pytest             -m "not integration and not smoke"             --junitxml=test-results/pytest.xml
+
+      - name: Upload pytest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-report-${{ github.run_number }}
+          path: test-results/pytest.xml
+          if-no-files-found: warn
+          retention-days: 14

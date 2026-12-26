@@ -1,14 +1,19 @@
 from collections.abc import Callable, Iterable
 
-from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableLambda
 from langchain_openai import ChatOpenAI
 
 from app.libs.playground.utils.dort import dort
 
 
-chat_model = ChatOpenAI(model="gpt-4o-mini")
-llm = chat_model | StrOutputParser()
+def _invoke_llm(messages) -> str:
+    """Create the provider client only when a caller actually invokes the model."""
+    return (ChatOpenAI(model="gpt-4o-mini") | StrOutputParser()).invoke(messages)
+
+
+llm = RunnableLambda(_invoke_llm)
 
 
 def lst[**P, R](func: Callable[P, Iterable[R]]) -> Callable[P, list[R]]:
