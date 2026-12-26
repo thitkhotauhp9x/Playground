@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+from app.libs.dictionaries.oxford_cache import finalize_oxford_cache
+
 from .inventory import PHONEME_MAPPING
 from .mapper import map_phonetic
 from .phonemes import get_phonemes, normalize_ipa, tokenize_ipa
@@ -15,22 +17,11 @@ from .tokenizer import tokenize_spelling
 from .workers import process_words
 
 __all__ = [
-    "PHONEME_MAPPING",
-    "get_phonemes",
-    "main",
-    "map_phonetic",
-    "normalize_ipa",
-    "render_mapping_result",
-    "tokenize_ipa",
-    "tokenize_spelling",
+    "PHONEME_MAPPING", "get_phonemes", "main", "map_phonetic",
+    "normalize_ipa", "render_mapping_result", "tokenize_ipa", "tokenize_spelling",
 ]
 
-CSV_HEADERS = (
-    "No.",
-    "English word",
-    "Phonetic (BrE)",
-    "Phonetic mapping",
-)
+CSV_HEADERS = ("No.", "English word", "Phonetic (BrE)", "Phonetic mapping")
 
 
 def main(regex: str | None = None, max_workers: int | None = None) -> None:
@@ -41,14 +32,11 @@ def main(regex: str | None = None, max_workers: int | None = None) -> None:
         )
         parser.add_argument("regex", help="Regular expression passed to RegexDict.")
         parser.add_argument(
-            "--max-workers",
-            type=int,
-            default=None,
-            help="Maximum concurrent Oxford lookups (default and hard cap: 4).",
+            "--max-workers", type=int, default=None,
+            help="Maximum concurrent Oxford lookups (default and hard cap: 4)."
         )
         args = parser.parse_args()
-        regex = args.regex
-        max_workers = args.max_workers
+        regex, max_workers = args.regex, args.max_workers
 
     if max_workers is None and os.environ.get("MAX_WORKERS"):
         try:
@@ -62,24 +50,17 @@ def main(regex: str | None = None, max_workers: int | None = None) -> None:
     started_at = time.perf_counter()
     results, effective_workers = process_words(words, max_workers=max_workers)
     elapsed_seconds = time.perf_counter() - started_at
+    cache_metrics = finalize_oxford_cache()
 
     rows: list[tuple[str, str, str, str]] = []
     errors = 0
     for result in results:
         if result.error:
             errors += 1
-            print(
-                f"Unable to process {result.word!r}: {result.error}",
-                file=sys.stderr,
-            )
-        rows.append(
-            (
-                str(result.index),
-                result.word,
-                result.phonetic or "Not found",
-                result.mapping,
-            )
-        )
+            print(f"Unable to process {result.word!r}: {result.error}", file=sys.stderr)
+        rows.append((
+            str(result.index), result.word, result.phonetic or "Not found", result.mapping
+        ))
 
     output_path = Path(
         os.environ.get("PHONETIC_MAPPING_CSV", "phonetic-mapping-results.csv")
@@ -97,14 +78,18 @@ def main(regex: str | None = None, max_workers: int | None = None) -> None:
     if summary_path:
         summary = (
             "## Phonetic mapping lookup\n\n"
-            f"- **Regex:** `{regex}`\n"
+            f"- **Regex:** {regex}\n"
             f"- **Words found:** {len(rows)}\n"
             f"- **Workers requested:** {max_workers if max_workers is not None else 'default'}\n"
             f"- **Workers effective:** {effective_workers}\n"
             f"- **Successful:** {len(rows) - errors}\n"
             f"- **Failed:** {errors}\n"
+            f"- **Cache hits:** {cache_metrics['cache_hits']}\n"
+            f"- **Cache misses:** {cache_metrics['cache_misses']}\n"
+            f"- **Cache writes:** {cache_metrics['cache_writes']}\n"
+            f"- **Cache errors:** {cache_metrics['cache_errors']}\n"
             f"- **Elapsed:** {elapsed_seconds:.2f}s\n"
-            f"- **CSV file:** `{output_path.name}` (available in workflow artifacts)\n"
+            f"- **CSV file:** {output_path.name} (available in workflow artifacts)\n"
         )
         with open(summary_path, "a", encoding="utf-8") as summary_file:
             summary_file.write(summary)

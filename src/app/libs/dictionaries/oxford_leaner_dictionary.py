@@ -6,20 +6,46 @@ import requests
 from bs4 import BeautifulSoup
 from requests import Response
 
+from .oxford_cache import get_oxford_cache
 from .request_control import request_with_retry
 
 
+def _response_from_cache(entry) -> Response:
+    """Reconstruct a requests.Response from a cached HTML response."""
+    response = requests.Response()
+    response.status_code = entry.status_code
+    response.url = entry.final_url
+    response.encoding = entry.encoding or "utf-8"
+    response._content = entry.body.encode(response.encoding, errors="replace")
+    response._content_consumed = True
+    return response
+
+
 def get_definition(word: str, timeout: int | None) -> Response:
-    """Fetch an Oxford entry, treating a missing entry as a normal lookup result."""
+    """Return an Oxford entry, reusing persistent HTML cache when available."""
+    cache = get_oxford_cache()
+    cached = cache.get(word)
+    if cached is not None:
+        return _response_from_cache(cached)
+
     url = f"https://www.oxfordlearnersdictionaries.com/definition/english/{word}"
     try:
-        return request_with_retry(url, timeout)
+        response = request_with_retry(url, timeout)
     except requests.HTTPError as error:
-        # Oxford uses HTTP 404 when no dictionary entry exists. Preserve the
-        # response so the parser can return None (the same as a page without IPA).
-        if error.response is not None and error.response.status_code == 404:
-            return error.response
-        raise
+        # Oxford 404 means no entry and is eligible for short-lived negative caching.
+        if error.response is None or error.response.status_code != 404:
+            raise
+        response = error.response
+
+    if response.status_code in (200, 404):
+        cache.put(
+            word,
+            body=response.text,
+            status_code=response.status_code,
+            final_url=response.url or url,
+            encoding=response.encoding,
+        )
+    return response
 
 
 @dataclass(frozen=True)
