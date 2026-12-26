@@ -39,6 +39,14 @@ def test_generate_candidates_records_target_spans() -> None:
     ] == [("t", "θ", 0, 1)]
 
 
+def test_generate_candidates_supports_voiced_dental_fricative_for_d() -> None:
+    candidates = generate_candidates(["d"], "ð")
+    assert len(candidates) == 1
+    assert [(candidate.grapheme, candidate.phoneme) for candidate in candidates[0]] == [
+        ("d", "ð")
+    ]
+
+
 def test_generate_candidates_preserves_legacy_error_message() -> None:
     import pytest
 
@@ -59,4 +67,6 @@ def test_constraints_are_satisfiable_for_valid_alignment() -> None:
 def test_inventory_exposes_multigraph_rules() -> None:
     assert "th" not in PHONEME_MAPPING
     assert PHONEME_MAPPING["t"][:3] == ["t", "θ", "ð"]
+    assert "dd" not in PHONEME_MAPPING
+    assert "ð" in PHONEME_MAPPING["d"]
     assert PHONEME_MAPPING["qu"] == ["kw"]
