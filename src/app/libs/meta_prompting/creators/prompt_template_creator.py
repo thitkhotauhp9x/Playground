@@ -3,12 +3,12 @@ from warnings import deprecated
 
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.output_parsers import PydanticOutputParser
+from langchain_openai import ChatOpenAI
 
 from app.libs.meta_prompting.models.prompt_template import PromptTemplate
 from app.libs.meta_prompting.renders.markdown_prompt_template_renderer import (
     MarkdownPromptTemplateRenderer,
 )
-from app.libs.playground.utils.openai_runner import chat_model
 
 
 class PromptTemplateCreator:
@@ -29,7 +29,8 @@ class PromptTemplateCreator:
         return SystemMessage(content)
 
     def create(self, messages: list[BaseMessage]) -> str:
-        chain = chat_model | self._output_parser
+        # Construct the provider client only when the integration workflow is invoked.
+        chain = ChatOpenAI(model="gpt-4o-mini") | self._output_parser
 
         prompt_template = chain.invoke(
             [
