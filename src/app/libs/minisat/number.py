@@ -1,4 +1,5 @@
 from collections import UserList
+from functools import singledispatch
 
 from sympy import And, Equivalent, Not, Or, Symbol, Xor, numbered_symbols
 from sympy.logic.boolalg import Boolean
