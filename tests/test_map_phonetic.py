@@ -1,17 +1,15 @@
 import pytest
-from dataclasses import dataclass
+
 from app.libs.phonetic_mapping import map_phonetic
 
 
-@dataclass
-class MappingPhoneticData:
-    word: str
-    phonetic: str
+@pytest.mark.parametrize(
+    ("word", "phonetic"),
+    [("abdominal", "æbˈdɒmɪnəl")],
+)
+def test_map_phonetic(word: str, phonetic: str) -> None:
+    result = map_phonetic(word, phonetic)
 
-
-
-@pytest.mark.parametrize("word, phonetic", [
-    ["abdominal", "phonetic"]
-])
-def test_map_phonetic(data: MappingPhoneticData) -> None:
-    result = map_phonetic(data.word, data.phonetic)
+    assert result is not None
+    assert "".join(letter for letter, _ in result) == word
+    assert "".join(phoneme for _, phoneme in result) == "æbdɒmɪnəl"
