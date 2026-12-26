@@ -61,6 +61,11 @@ def test_process_words_preserves_input_order_and_runs_concurrently(monkeypatch) 
 
 def test_process_words_clamps_requests_above_four(monkeypatch) -> None:
     monkeypatch.setattr(workers.os, "cpu_count", lambda: 8)
+    monkeypatch.setattr(
+        workers,
+        "process_word",
+        lambda item: MappingResult(item[0], item[1], "/test/", "mapped"),
+    )
     _, effective_workers = workers.process_words(["a", "b", "c", "d", "e"], 99)
     assert effective_workers == 4
 
