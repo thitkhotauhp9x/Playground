@@ -45,6 +45,37 @@ class RequestRateLimiter:
             )
 
 
+class RequestMetrics:
+    """Thread-safe counters for retries and server rate-limit responses."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.reset()
+
+    def reset(self) -> None:
+        with self._lock:
+            self._values = {
+                "http_retries": 0,
+                "rate_limit_responses": 0,
+                "network_retries": 0,
+            }
+
+    def record_http_response(self, status_code: int, will_retry: bool) -> None:
+        with self._lock:
+            if status_code == 429:
+                self._values["rate_limit_responses"] += 1
+            if will_retry:
+                self._values["http_retries"] += 1
+
+    def record_network_retry(self) -> None:
+        with self._lock:
+            self._values["network_retries"] += 1
+
+    def snapshot(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._values)
+
+
 def _retry_after_seconds(value: str | None) -> float | None:
     """Parse Retry-After as delta seconds or an HTTP date."""
     if not value:
@@ -81,6 +112,7 @@ def _configured_interval() -> float:
 
 
 _OXFORD_RATE_LIMITER = RequestRateLimiter(_configured_interval())
+REQUEST_METRICS = RequestMetrics()
 
 
 def request_with_retry(
@@ -105,6 +137,7 @@ def request_with_retry(
         except requests.exceptions.RequestException:
             if attempt == max_attempts - 1:
                 raise
+            REQUEST_METRICS.record_network_retry()
             time.sleep(_backoff_seconds(attempt))
             continue
 
@@ -112,9 +145,11 @@ def request_with_retry(
             response.raise_for_status()
             return response
 
+        will_retry = attempt < max_attempts - 1
+        REQUEST_METRICS.record_http_response(response.status_code, will_retry)
         retry_after = _retry_after_seconds(response.headers.get("Retry-After"))
         response.close()
-        if attempt == max_attempts - 1:
+        if not will_retry:
             response.raise_for_status()
 
         cooldown = (
