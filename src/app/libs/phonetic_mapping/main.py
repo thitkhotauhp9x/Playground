@@ -44,7 +44,7 @@ def main(regex: str | None = None, max_workers: int | None = None) -> None:
             "--max-workers",
             type=int,
             default=None,
-            help="Maximum concurrent Oxford lookups (safe default: 4; hard cap: 8).",
+            help="Maximum concurrent Oxford lookups (default and hard cap: 4).",
         )
         args = parser.parse_args()
         regex = args.regex
