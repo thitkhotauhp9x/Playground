@@ -16,6 +16,7 @@ def no_request_wait(monkeypatch):
         "_OXFORD_RATE_LIMITER",
         request_control.RequestRateLimiter(0.0),
     )
+    request_control.REQUEST_METRICS.reset()
 
 
 def test_retry_after_parses_seconds() -> None:
@@ -41,6 +42,11 @@ def test_request_retries_429_and_honors_retry_after() -> None:
     assert calls.call_count == 2
     limited.close.assert_called_once()
     request_control.time.sleep.assert_called_once_with(2.0)
+    assert request_control.REQUEST_METRICS.snapshot() == {
+        "http_retries": 1,
+        "rate_limit_responses": 1,
+        "network_retries": 0,
+    }
 
 
 def test_request_retries_transient_server_error(monkeypatch) -> None:
@@ -58,6 +64,7 @@ def test_request_retries_transient_server_error(monkeypatch) -> None:
     assert response is success
     assert calls.call_count == 2
     unavailable.close.assert_called_once()
+    assert request_control.REQUEST_METRICS.snapshot()["http_retries"] == 1
 
 
 def test_request_does_not_retry_non_transient_client_error() -> None:
@@ -73,6 +80,7 @@ def test_request_does_not_retry_non_transient_client_error() -> None:
         )
 
     assert calls.call_count == 1
+    assert request_control.REQUEST_METRICS.snapshot()["http_retries"] == 0
 
 
 def test_request_retries_connection_error(monkeypatch) -> None:
@@ -88,6 +96,7 @@ def test_request_retries_connection_error(monkeypatch) -> None:
 
     assert response is success
     assert calls.call_count == 2
+    assert request_control.REQUEST_METRICS.snapshot()["network_retries"] == 1
 
 
 def test_rate_limiter_rejects_negative_interval() -> None:
