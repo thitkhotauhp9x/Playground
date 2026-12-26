@@ -4,17 +4,15 @@ import argparse
 import csv
 import os
 import sys
+import time
 from pathlib import Path
-
-from app.libs.dictionaries.oxford_leaner_dictionary import OxfordLearnerDictionary
-from app.libs.dictionaries.regex_dict import RegexDict
 
 from .inventory import PHONEME_MAPPING
 from .mapper import map_phonetic
 from .phonemes import get_phonemes, normalize_ipa, tokenize_ipa
 from .rendering import render_mapping_result
-from .reporting import format_mapping
 from .tokenizer import tokenize_spelling
+from .workers import process_words
 
 __all__ = [
     "PHONEME_MAPPING",
@@ -35,34 +33,53 @@ CSV_HEADERS = (
 )
 
 
-def main(regex: str | None = None) -> None:
-    """Search English words using a caller-supplied regex and write a CSV report."""
+def main(regex: str | None = None, max_workers: int | None = None) -> None:
+    """Search English words by regex and export their phonetic mappings."""
     if regex is None:
         parser = argparse.ArgumentParser(
             description="Find English words by regex and export their phonetic mappings."
         )
         parser.add_argument("regex", help="Regular expression passed to RegexDict.")
+        parser.add_argument(
+            "--max-workers",
+            type=int,
+            default=None,
+            help="Maximum concurrent Oxford lookups (default and hard cap: 4).",
+        )
         args = parser.parse_args()
         regex = args.regex
+        max_workers = args.max_workers
+
+    if max_workers is None and os.environ.get("MAX_WORKERS"):
+        try:
+            max_workers = int(os.environ["MAX_WORKERS"])
+        except ValueError as error:
+            raise SystemExit("MAX_WORKERS must be an integer.") from error
+
+    from app.libs.dictionaries.regex_dict import RegexDict
+
+    words = list(RegexDict(regex=regex).find())
+    started_at = time.perf_counter()
+    results, effective_workers = process_words(words, max_workers=max_workers)
+    elapsed_seconds = time.perf_counter() - started_at
 
     rows: list[tuple[str, str, str, str]] = []
     errors = 0
-
-    for index, word in enumerate(RegexDict(regex=regex).find(), start=1):
-        try:
-            phonetic = OxfordLearnerDictionary(word, timeout=20).phonetic_br()
-            if phonetic:
-                mapping = format_mapping(map_phonetic(word.lower(), phonetic))
-            else:
-                mapping = "Mapping unavailable: British phonetic not found"
-                phonetic = "Not found"
-        except Exception as error:
+    for result in results:
+        if result.error:
             errors += 1
-            print(f"Unable to process {word!r}: {error}", file=sys.stderr)
-            phonetic = "Lookup error"
-            mapping = f"Error: {error}"
-
-        rows.append((str(index), word, phonetic or "Not found", mapping))
+            print(
+                f"Unable to process {result.word!r}: {result.error}",
+                file=sys.stderr,
+            )
+        rows.append(
+            (
+                str(result.index),
+                result.word,
+                result.phonetic or "Not found",
+                result.mapping,
+            )
+        )
 
     output_path = Path(
         os.environ.get("PHONETIC_MAPPING_CSV", "phonetic-mapping-results.csv")
@@ -74,8 +91,7 @@ def main(regex: str | None = None) -> None:
         writer.writerows(rows)
 
     with output_path.open("r", encoding="utf-8-sig", newline="") as csv_file:
-        report = csv_file.read()
-    sys.stdout.write(report)
+        sys.stdout.write(csv_file.read())
 
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
@@ -83,14 +99,20 @@ def main(regex: str | None = None) -> None:
             "## Phonetic mapping lookup\n\n"
             f"- **Regex:** `{regex}`\n"
             f"- **Words found:** {len(rows)}\n"
-            f"- **Lookup errors:** {errors}\n"
+            f"- **Workers requested:** {max_workers if max_workers is not None else 'default'}\n"
+            f"- **Workers effective:** {effective_workers}\n"
+            f"- **Successful:** {len(rows) - errors}\n"
+            f"- **Failed:** {errors}\n"
+            f"- **Elapsed:** {elapsed_seconds:.2f}s\n"
             f"- **CSV file:** `{output_path.name}` (available in workflow artifacts)\n"
         )
         with open(summary_path, "a", encoding="utf-8") as summary_file:
             summary_file.write(summary)
 
     if errors:
-        raise SystemExit(f"{errors} word(s) could not be processed; see the CSV artifact and log.")
+        raise SystemExit(
+            f"{errors} word(s) could not be processed; see the CSV artifact and log."
+        )
 
 
 if __name__ == "__main__":
