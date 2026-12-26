@@ -117,9 +117,9 @@ def request_with_retry(
         if attempt == max_attempts - 1:
             response.raise_for_status()
 
-        if retry_after is not None:
-            _OXFORD_RATE_LIMITER.defer_for(retry_after)
-        else:
-            time.sleep(_backoff_seconds(attempt))
+        cooldown = (
+            retry_after if retry_after is not None else _backoff_seconds(attempt)
+        )
+        _OXFORD_RATE_LIMITER.defer_for(cooldown)
 
     raise RuntimeError("Oxford request failed without a response")
