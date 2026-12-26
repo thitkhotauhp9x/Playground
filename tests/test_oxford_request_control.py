@@ -11,7 +11,6 @@ def no_request_wait(monkeypatch):
     monkeypatch.setattr(request_control, "time", Mock())
     request_control.time.monotonic.return_value = 1.0
     request_control.time.sleep.return_value = None
-    monkeypatch.setattr(request_control, "_configured_interval", lambda: 0.0)
     monkeypatch.setattr(
         request_control,
         "_OXFORD_RATE_LIMITER",
@@ -27,10 +26,11 @@ def test_retry_after_rejects_invalid_value() -> None:
     assert request_control._retry_after_seconds("not-a-date") is None
 
 
-def test_request_retries_429_and_honors_retry_after(monkeypatch) -> None:
+def test_request_retries_429_and_honors_retry_after() -> None:
     limited = Mock(status_code=429, headers={"Retry-After": "2"})
     success = Mock(status_code=200, headers={})
     calls = Mock(side_effect=[limited, success])
+    limiter = request_control._OXFORD_RATE_LIMITER
 
     response = request_control.request_with_retry(
         "https://example.test/word",
@@ -41,7 +41,7 @@ def test_request_retries_429_and_honors_retry_after(monkeypatch) -> None:
     assert response is success
     assert calls.call_count == 2
     limited.close.assert_called_once()
-    request_control.time.sleep.assert_called_once_with(2.0)
+    assert limiter._next_request_at == 3.0
 
 
 def test_request_retries_transient_server_error(monkeypatch) -> None:
