@@ -15,7 +15,7 @@ def tokenize_spelling(spelling: str) -> list[str]:
     # In "eighth", the final letters represent /tθ/ across t + h;
     # keep the digraph rule for ordinary words such as "bath".
     if normalized == "eighth":
-        return ["eigh", "t", "h"]
+        return ["eigh", "t", "th"]
 
     mapping_keys = sorted(PHONEME_MAPPING, key=len, reverse=True)
     alternatives = "|".join(re.escape(key) for key in mapping_keys)
