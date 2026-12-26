@@ -18,7 +18,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: phonetic-mapping-lookup-${ github.ref }}
+  group: phonetic-mapping-lookup-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -43,7 +43,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: data/cache/oxford_cache.snapshot.db
-          key: ubuntu-python-3.14-oxford-cache-v1-${ github.run_id }}-${ github.run_attempt }}
+          key: ubuntu-python-3.14-oxford-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ubuntu-python-3.14-oxford-cache-v1-
 
@@ -61,8 +61,8 @@ jobs:
 
       - name: Run concurrent regex lookup and export CSV
         env:
-          REGEX: ${ inputs.regex }}
-          MAX_WORKERS: ${ inputs.max_workers }}
+          REGEX: ${{ inputs.regex }}
+          MAX_WORKERS: ${{ inputs.max_workers }}
           PHONETIC_MAPPING_CSV: phonetic-mapping-results.csv
         run: |
           if [ -z "$REGEX" ]; then
@@ -76,15 +76,15 @@ jobs:
           poetry run python -m app.libs.phonetic_mapping.main "$REGEX" --max-workers "$MAX_WORKERS"
 
       - name: Save updated Oxford SQLite cache snapshot
-        if: ${ always() && hashFiles('data/cache/oxford_cache.snapshot.db') != '' }}
+        if: ${{ always() && hashFiles('data/cache/oxford_cache.snapshot.db') != '' }}
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
           path: data/cache/oxford_cache.snapshot.db
-          key: ubuntu-python-3.14-oxford-cache-v1-${ github.run_id }}-${ github.run_attempt }}
+          key: ubuntu-python-3.14-oxford-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload CSV report
-        if: ${ always() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: phonetic-mapping-csv
