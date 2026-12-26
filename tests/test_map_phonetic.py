@@ -1,6 +1,6 @@
 import pytest
 
-from app.libs.phonetic_mapping import map_phonetic
+from app.libs.phonetic_mapping.main import map_phonetic
 
 
 @pytest.mark.parametrize(
