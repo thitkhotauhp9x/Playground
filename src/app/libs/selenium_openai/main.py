@@ -29,6 +29,9 @@ COMPOSER_SELECTORS = (
     (By.CSS_SELECTOR, 'textarea[data-testid="prompt-textarea"]'),
     (By.CSS_SELECTOR, 'div#prompt-textarea[contenteditable="true"]'),
     (By.CSS_SELECTOR, 'div[contenteditable="true"][data-testid="prompt-textarea"]'),
+    (By.CSS_SELECTOR, 'textarea[placeholder]'),
+    (By.CSS_SELECTOR, 'div[contenteditable="true"]'),
+    (By.CSS_SELECTOR, '[role="textbox"][contenteditable="true"]'),
 )
 
 SEND_BUTTON_SELECTORS = (
@@ -124,9 +127,34 @@ def ask(prompt: str) -> str:
         try:
             composer = wait.until(lambda current: _first_visible(current, COMPOSER_SELECTORS))
         except TimeoutException as exc:
+            body_text = ""
+            try:
+                body_text = driver.find_element(By.TAG_NAME, "body").text.strip()
+            except Exception:  # noqa: BLE001
+                body_text = "<body text unavailable>"
+
+            visible_inputs = []
+            for element in driver.find_elements(
+                By.CSS_SELECTOR, "textarea, input, [contenteditable='true'], [role='textbox']"
+            ):
+                if element.is_displayed():
+                    visible_inputs.append(
+                        {
+                            "tag": element.tag_name,
+                            "id": element.get_attribute("id"),
+                            "placeholder": element.get_attribute("placeholder"),
+                            "aria_label": element.get_attribute("aria-label"),
+                            "role": element.get_attribute("role"),
+                        }
+                    )
+
             raise RuntimeError(
-                "ChatGPT guest composer was not available. The guest experience "
-                "may require sign-in, a human verification step, or updated selectors."
+                "ChatGPT guest composer was not available. "
+                f"Page title={driver.title!r}; URL={driver.current_url!r}; "
+                f"visible inputs={visible_inputs!r}; "
+                f"body excerpt={body_text[:1800]!r}. "
+                "The guest experience may require sign-in, a human verification step, "
+                "or updated selectors."
             ) from exc
 
         previous_count = len(driver.find_elements(By.CSS_SELECTOR, ASSISTANT_SELECTOR))
