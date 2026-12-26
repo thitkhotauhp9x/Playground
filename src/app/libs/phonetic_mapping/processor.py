@@ -26,7 +26,7 @@ def process_word(item: tuple[int, str]) -> MappingResult:
     index, word = item
     try:
         dictionary = OxfordLearnerDictionary(word, timeout=20)
-        variants = dictionary.phonetics_br()
+        variants = tuple(dict.fromkeys(dictionary.phonetics_br()))
         if not variants:
             return MappingResult(
                 index=index,
