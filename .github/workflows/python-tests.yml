@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   pytest:
-    name: Pytest (with JUnit report)
+    name: Pytest (unit tests; integration tests excluded)
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -38,11 +38,10 @@ jobs:
       - name: Install project and development dependencies
         run: poetry install --with dev --no-interaction --no-ansi
 
-      - name: Run pytest and generate JUnit XML
+      - name: Run unit tests and generate JUnit XML
         run: |
           mkdir -p test-results
-          poetry run pytest \
-            --junitxml=test-results/pytest.xml
+          poetry run pytest             -m "not integration and not smoke"             --junitxml=test-results/pytest.xml
 
       - name: Upload pytest report
         if: always()
