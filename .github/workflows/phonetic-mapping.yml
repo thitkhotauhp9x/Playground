@@ -44,7 +44,7 @@ jobs:
             echo "::error::The regex input must not be empty."
             exit 1
           fi
-          poetry run python -m app.libs.phonetic_mapping "$REGEX"
+          poetry run python -m app.libs.phonetic_mapping.main "$REGEX"
 
       - name: Upload CSV report
         if: ${{ always() }}
