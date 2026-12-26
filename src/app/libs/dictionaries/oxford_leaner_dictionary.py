@@ -3,13 +3,14 @@ from functools import cached_property
 from typing import Optional
 
 from bs4 import BeautifulSoup
-from requests import Response, get
+from requests import Response
+
+from .request_control import request_with_retry
 
 
 def get_definition(word: str, timeout: int | None) -> Response:
     url = f"https://www.oxfordlearnersdictionaries.com/definition/english/{word}"
-    response = get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=timeout)
-    return response
+    return request_with_retry(url, timeout)
 
 
 @dataclass(frozen=True)
