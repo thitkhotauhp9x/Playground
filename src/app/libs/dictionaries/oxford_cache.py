@@ -159,7 +159,18 @@ class OxfordPageCache:
             if self._initialized:
                 return True
             try:
-                self._initialize_once()
+                for attempt in range(self.busy_retries + 1):
+                    try:
+                        self._initialize_once()
+                        break
+                    except sqlite3.OperationalError as error:
+                        busy = any(
+                            token in str(error).casefold()
+                            for token in ("locked", "busy")
+                        )
+                        if not busy or attempt >= self.busy_retries:
+                            raise
+                        time.sleep(min(0.05 * (2**attempt), 1.0))
             except sqlite3.DatabaseError as error:
                 message = str(error).casefold()
                 if any(token in message for token in ("malformed", "not a database", "schema version")):
@@ -361,11 +372,22 @@ def _main() -> None:
     restore = commands.add_parser("restore", help="Restore a CI cache snapshot.")
     restore.add_argument("--snapshot", required=True)
     restore.add_argument("--database", required=True)
+    clear = commands.add_parser("clear", help="Clear all cached Oxford responses.")
+    clear.add_argument(
+        "--database",
+        default=os.getenv("OXFORD_CACHE_PATH", str(DEFAULT_CACHE_PATH)),
+    )
     args = parser.parse_args()
-    if restore_snapshot(args.snapshot, args.database):
-        print("Oxford cache snapshot restored.")
-    else:
-        print("No usable Oxford cache snapshot; starting with an empty cache.")
+    if args.command == "restore":
+        if restore_snapshot(args.snapshot, args.database):
+            print("Oxford cache snapshot restored.")
+        else:
+            print("No usable Oxford cache snapshot; starting with an empty cache.")
+    elif args.command == "clear":
+        if OxfordPageCache(args.database).clear():
+            print("Oxford cache cleared.")
+        else:
+            raise SystemExit("Unable to clear Oxford cache.")
 
 
 if __name__ == "__main__":
