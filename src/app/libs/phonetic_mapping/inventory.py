@@ -1,4 +1,4 @@
-""""Grapheme-to-phoneme candidates supported by the mapping engine."""
+"""Grapheme-to-phoneme candidates supported by the mapping engine."""
 
 PHONEME_MAPPING: dict[str, list[str]] = {
     "a": ["eɪ", "e", "æ", "ʌ", "ɒ", "ɑː", "ɔː", "ɪ", "ə", "aɪ", "a", "eə", ""],
