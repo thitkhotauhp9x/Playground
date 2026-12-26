@@ -69,7 +69,7 @@ def test_main_uses_input_regex_and_writes_csv(
         ["No.", "English word", "Phonetic (BrE)", "Phonetic mapping"],
         ["1", "cat", "kæt", "c → k; a → æ; t → t"],
     ]
-    assert output == csv_path.read_text(encoding="utf-8-sig")
+    assert output.replace("\r\n", "\n") == csv_path.read_text(encoding="utf-8-sig")
     summary_text = summary.read_text(encoding="utf-8")
     assert "Words found:** 1" in summary_text
     assert "CSV file:" in summary_text
