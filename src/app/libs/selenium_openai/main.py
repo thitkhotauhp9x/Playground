@@ -87,7 +87,10 @@ def _wait_for_response(driver: WebDriver, previous_count: int) -> str:
             state["changed_at"] = monotonic()
             return False
 
-        is_generating = bool(current_driver.find_elements(By.CSS_SELECTOR, STOP_SELECTOR))
+        is_generating = any(
+            element.is_displayed()
+            for element in current_driver.find_elements(By.CSS_SELECTOR, STOP_SELECTOR)
+        )
         if not is_generating and monotonic() - state["changed_at"] >= RESPONSE_STABLE_SECONDS:
             return text
         return False
