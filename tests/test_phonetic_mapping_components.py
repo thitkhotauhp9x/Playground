@@ -12,7 +12,7 @@ from app.libs.phonetic_mapping.tokenizer import tokenize_spelling
 
 def test_tokenize_spelling_prefers_longest_grapheme() -> None:
     assert tokenize_spelling("queen") == ["qu", "e", "e", "n"]
-    assert tokenize_spelling("bath") == ["b", "a", "th"]
+    assert tokenize_spelling("bath") == ["b", "a", "t", "h"]
 
 
 def test_normalize_and_tokenize_ipa() -> None:
@@ -31,12 +31,12 @@ def test_tokenize_ipa_normalizes_uppercase_input() -> None:
 
 
 def test_generate_candidates_records_target_spans() -> None:
-    candidates = generate_candidates(["th"], "θ")
+    candidates = generate_candidates(["t"], "θ")
     assert len(candidates) == 1
     assert [
         (candidate.grapheme, candidate.phoneme, candidate.start, candidate.end)
         for candidate in candidates[0]
-    ] == [("th", "θ", 0, 1)]
+    ] == [("t", "θ", 0, 1)]
 
 
 def test_generate_candidates_preserves_legacy_error_message() -> None:
@@ -57,5 +57,6 @@ def test_constraints_are_satisfiable_for_valid_alignment() -> None:
 
 
 def test_inventory_exposes_multigraph_rules() -> None:
-    assert PHONEME_MAPPING["th"] == ["θ", "ð"]
+    assert "th" not in PHONEME_MAPPING
+    assert PHONEME_MAPPING["t"][:3] == ["t", "θ", "ð"]
     assert PHONEME_MAPPING["qu"] == ["kw"]
