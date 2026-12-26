@@ -61,10 +61,20 @@ def _matched_pronunciation(
     start, end = match.span()
     cursor = 0
     phonemes: list[str] = []
+    boundaries = {0}
+    grapheme_spans: list[tuple[int, int, str]] = []
     for grapheme, phoneme in alignment:
         grapheme_start = cursor
         cursor += len(grapheme)
-        if grapheme_start < end and cursor > start:
+        boundaries.add(cursor)
+        grapheme_spans.append((grapheme_start, cursor, phoneme))
+
+    # A partial match inside a multi-letter grapheme has no independent IPA.
+    if start not in boundaries or end not in boundaries:
+        return None
+
+    for grapheme_start, grapheme_end, phoneme in grapheme_spans:
+        if grapheme_start >= start and grapheme_end <= end:
             phonemes.append(phoneme)
 
     ipa = "".join(phonemes)
