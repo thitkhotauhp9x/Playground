@@ -72,7 +72,7 @@ def _configured_interval() -> float:
     return value
 
 
-_OXFORD_RATE_LIMITER = RequestRateLimiter()
+_OXFORD_RATE_LIMITER = RequestRateLimiter(_configured_interval())
 
 
 def request_with_retry(
@@ -86,16 +86,9 @@ def request_with_retry(
         raise ValueError("max_attempts must be at least 1")
 
     get_request = request_get or get
-    interval = _configured_interval()
-    limiter = _OXFORD_RATE_LIMITER
-    # The default limiter is shared by all worker threads. Recreate only when
-    # an explicit environment override differs from the default setting.
-    if interval != limiter.min_interval:
-        limiter = RequestRateLimiter(interval)
-
     last_error: Exception | None = None
     for attempt in range(max_attempts):
-        limiter.wait_for_slot()
+        _OXFORD_RATE_LIMITER.wait_for_slot()
         try:
             response = get_request(
                 url,
