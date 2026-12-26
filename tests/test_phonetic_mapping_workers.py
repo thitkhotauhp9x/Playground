@@ -29,6 +29,7 @@ def test_resolve_max_workers_rejects_non_positive_values(requested) -> None:
 
 
 def test_process_words_preserves_input_order_and_runs_concurrently(monkeypatch) -> None:
+    monkeypatch.setattr(workers.os, "cpu_count", lambda: 4)
     lock = threading.Lock()
     active = 0
     peak_active = 0
