@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   lookup:
-    name: Search words and generate phonetic mapping table
+    name: Search words and export phonetic mapping CSV
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -35,12 +35,22 @@ jobs:
       - name: Install project dependencies
         run: poetry install --only main --no-interaction --no-ansi
 
-      - name: Run regex lookup and write results to workflow summary
+      - name: Run regex lookup and export CSV
         env:
           REGEX: ${{ inputs.regex }}
+          PHONETIC_MAPPING_CSV: phonetic-mapping-results.csv
         run: |
           if [ -z "$REGEX" ]; then
             echo "::error::The regex input must not be empty."
             exit 1
           fi
           poetry run python -m app.libs.phonetic_mapping "$REGEX"
+
+      - name: Upload CSV report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: phonetic-mapping-csv
+          path: phonetic-mapping-results.csv
+          if-no-files-found: warn
+          retention-days: 14
