@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import regex as re
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
+import regex as re
 
 if TYPE_CHECKING:
     from .processor import MappingResult
