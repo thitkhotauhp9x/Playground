@@ -30,10 +30,10 @@ def normalize_ipa(phonetic: str) -> str:
 
 
 def tokenize_ipa(phonetic: str) -> list[str]:
-    """Extract supported phoneme tokens, preferring multi-character tokens."""
+    """Extract supported phoneme tokens after normalizing IPA input."""
     return _IPA_PATTERN.findall(normalize_ipa(phonetic))
 
 
 def get_phonemes(phonetic: str) -> list[str]:
-    """Backward-compatible name for tokenize_ipa."""
-    return tokenize_ipa(phonetic)
+    """Extract supported phonemes using the original raw, case-sensitive input."""
+    return _IPA_PATTERN.findall(phonetic)
