@@ -1,10 +1,10 @@
-"""Regression diagnostics for BrE IPA pairs that failed mapping in run #51935306264.
+"""Regression diagnostics for BrE IPA pairs that failed phonetic mapping.
 
 Run with:
     poetry run pytest -vv -s tests/test_phonetic_mapping_failures.py
 
-These tests intentionally preserve the current failure and report the first
-pipeline stage that prevents alignment. They do not invent expected mappings.
+The cases are exact word/IPA pairs from workflow artifacts. Tests report the
+first pipeline stage that prevents alignment and require every case to map.
 """
 from __future__ import annotations
 
@@ -32,8 +32,7 @@ class Diagnostic:
     candidate_counts: tuple[int, ...]
 
 
-# Exact input pairs from artifact phonetic-mapping-reports, workflow run
-# 51935306264. Keep these as observed source data, not inferred pronunciations.
+# Exact input pairs retained from earlier failure artifact run #51935306264.
 FAILED_PAIRS = [
     ("aerodynamic", "/ˌeərəʊdaɪˈnæmɪk/"),
     ("aerodynamics", "/ˌeərəʊdaɪˈnæmɪks/"),
@@ -46,6 +45,43 @@ FAILED_PAIRS = [
     ("maestro", "/ˈmaɪstrəʊ/"),
     ("paella", "/paɪˈelə/"),
 ]
+
+# Exact 32 word/IPA pairs classified as "No valid phonetic mapping" in
+# workflow run #51939618186. Do not add words whose BrE IPA was "Not found".
+FAILED_PAIRS.extend([
+    ("ableism", "/ˈeɪbəlɪzəm/"),
+    ("ageing", "/ˈeɪdʒɪŋ/"),
+    ("apartheid", "/əˈpɑːtaɪt/"),
+    ("being", "/ˈbiːɪŋ/"),
+    ("ceiling", "/ˈsiːlɪŋ/"),
+    ("counterfeit", "/ˈkaʊntəfɪt/"),
+    ("counterweight", "/ˈkaʊntəweɪt/"),
+    ("deification", "/ˌdeɪɪfɪˈkeɪʃn/"),
+    ("deify", "/ˈdeɪɪfaɪ/"),
+    ("deism", "/ˈdeɪɪzəm/"),
+    ("deity", "/ˈdeɪəti/"),
+    ("edelweiss", "/ˈeɪdlvaɪs/"),
+    ("eiderdown", "/ˈaɪdədaʊn/"),
+    ("eighth", "/eɪtθ/"),
+    ("eisteddfod", "/aɪˈsteðvɒd/"),
+    ("herein", "/ˌhɪərˈɪn/"),
+    ("hereinafter", "/ˌhɪərɪnˈɑːftə(r)/"),
+    ("meitnerium", "/maɪtˈnɪəriəm/"),
+    ("outweigh", "/ˌaʊtˈweɪ/"),
+    ("reimburse", "/ˌriːɪmˈbɜːs/"),
+    ("reveille", "/rɪˈvæli/"),
+    ("seismic", "/ˈsaɪzmɪk/"),
+    ("seismograph", "/ˈsaɪzməɡrɑːf/"),
+    ("seismology", "/saɪzˈmɒlədʒi/"),
+    ("spontaneity", "/ˌspɒntəˈneɪəti/"),
+    ("surfeit", "/ˈsɜːfɪt/"),
+    ("surveillance", "/sɜːˈveɪləns/"),
+    ("therein", "/ˌðeərˈɪn/"),
+    ("veining", "/ˈveɪnɪŋ/"),
+    ("weightlifting", "/ˈweɪtlɪftɪŋ/"),
+    ("well-being", "/ˈwel biːɪŋ/"),
+    ("wherein", "/weərˈɪn/"),
+])
 
 
 def diagnose(word: str, ipa: str) -> Diagnostic:
@@ -126,7 +162,5 @@ def test_known_ipa_mapping_is_successful(
         f"CANDIDATE_COUNTS_PER_GRAPHEME: {diagnostic.candidate_counts}\n"
     )
 
-    # These are regression expectations: every known IPA pair must map.
-    # The diagnostic output above remains available when a mapping fails.
+    # Regression expectation: each recorded BrE IPA pair must be alignable.
     assert map_phonetic(word, ipa) is not None
-

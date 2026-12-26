@@ -24,7 +24,7 @@ def normalize_ipa(phonetic: str) -> str:
     coverage and rejecting unknown symbols are intentionally separate changes.
     """
     normalized = phonetic.lower()
-    for marker in ("/", "[", "]", "ˈ", "ˌ", " "):
+    for marker in ("/", "[", "]", "(", ")", "ˈ", "ˌ", " "):
         normalized = normalized.replace(marker, "")
     return normalized
 
