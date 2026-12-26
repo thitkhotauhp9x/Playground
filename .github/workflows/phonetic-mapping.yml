@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: phonetic-mapping-lookup-${{ github.ref }}
@@ -25,6 +26,10 @@ jobs:
     name: Search words and export phonetic mapping CSV
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      OXFORD_CACHE_ENABLED: "1"
+      OXFORD_CACHE_PATH: data/cache/oxford_cache.db
+      OXFORD_CACHE_SNAPSHOT_PATH: data/cache/oxford_cache.snapshot.db
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -34,11 +39,25 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Restore Oxford SQLite cache snapshot
+        uses: actions/cache/restore@v4
+        with:
+          path: data/cache/oxford_cache.snapshot.db
+          key: ubuntu-python-3.14-oxford-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ubuntu-python-3.14-oxford-cache-v1-
+
       - name: Install Poetry
         run: python -m pip install "poetry==2.4.1"
 
       - name: Install project dependencies
         run: poetry install --only main --no-interaction --no-ansi
+
+      - name: Restore snapshot into live SQLite database
+        run: |
+          poetry run python -m app.libs.dictionaries.oxford_cache restore \
+            --snapshot "$OXFORD_CACHE_SNAPSHOT_PATH" \
+            --database "$OXFORD_CACHE_PATH"
 
       - name: Run concurrent regex lookup and export CSV
         env:
@@ -55,6 +74,14 @@ jobs:
             exit 1
           fi
           poetry run python -m app.libs.phonetic_mapping.main "$REGEX" --max-workers "$MAX_WORKERS"
+
+      - name: Save updated Oxford SQLite cache snapshot
+        if: ${{ always() && hashFiles('data/cache/oxford_cache.snapshot.db') != '' }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: data/cache/oxford_cache.snapshot.db
+          key: ubuntu-python-3.14-oxford-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload CSV report
         if: ${{ always() }}
