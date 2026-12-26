@@ -14,6 +14,8 @@ on:
 
 permissions:
   contents: read
+  checks: write
+  pull-requests: read
 
 concurrency:
   group: python-tests-${{ github.workflow }}-${{ github.ref }}
@@ -38,16 +40,54 @@ jobs:
       - name: Install project and development dependencies
         run: poetry install --with dev --no-interaction --no-ansi
 
-      - name: Run unit tests and generate JUnit XML
+      - name: Install HTML report plugin
+        run: poetry run pip install pytest-html
+
+      - name: Run unit tests and generate XML + HTML reports
+        id: pytest
         run: |
           mkdir -p test-results
-          poetry run pytest             -m "not integration and not smoke"             --junitxml=test-results/pytest.xml
+          poetry run pytest \
+            -m "not integration and not smoke" \
+            --junitxml=test-results/pytest.xml \
+            --html=test-results/pytest.html \
+            --self-contained-html
 
-      - name: Upload pytest report
+      - name: Publish test results in GitHub Checks
+        if: always()
+        continue-on-error: true
+        uses: dorny/test-reporter@v2
+        with:
+          name: Pytest Results
+          path: test-results/pytest.xml
+          reporter: java-junit
+          fail-on-error: false
+          fail-on-empty: false
+          list-suites: all
+          list-tests: failed
+          max-annotations: 50
+
+      - name: Upload HTML and JUnit reports
+        id: upload-report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pytest-report-${{ github.run_number }}
-          path: test-results/pytest.xml
+          path: |
+            test-results/pytest.html
+            test-results/pytest.xml
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Add report links to workflow summary
+        if: always()
+        env:
+          ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+        run: |
+          {
+            echo "## Pytest report"
+            echo
+            echo "- **HTML report:** download the `pytest.html` file from the [report artifact](${ARTIFACT_URL})."
+            echo "- **JUnit XML:** included in the same artifact."
+            echo "- **Check details:** open the **Pytest Results** check for failed-test annotations and suite results."
+          } >> "$GITHUB_STEP_SUMMARY"
