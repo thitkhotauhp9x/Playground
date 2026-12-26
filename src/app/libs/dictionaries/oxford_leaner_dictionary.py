@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Optional
 
-import requests
 from bs4 import BeautifulSoup
+import requests
 from requests import Response
 
 from .oxford_cache import get_oxford_cache
@@ -32,6 +32,7 @@ def get_definition(word: str, timeout: int | None) -> Response:
     try:
         response = request_with_retry(url, timeout)
     except requests.HTTPError as error:
+        # Oxford 404 means no entry and is eligible for short-lived negative caching.
         if error.response is None or error.response.status_code != 404:
             raise
         response = error.response
@@ -60,7 +61,8 @@ class OxfordLearnerDictionary:
     def phonetics_br(self) -> tuple[str, ...]:
         """Return all BrE IPA variants in Oxford's displayed order."""
         results = self.soup.select("div.top-container div.phons_br span.phon")
-        return tuple(dict.fromkeys(item.get_text(strip=True) for item in results if item.get_text(strip=True)))
+        variants = (item.get_text(strip=True) for item in results)
+        return tuple(dict.fromkeys(variant for variant in variants if variant))
 
     def phonetic_br(self):
         """Return the primary BrE IPA variant (backward-compatible API)."""
