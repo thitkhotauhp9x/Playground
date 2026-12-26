@@ -6,8 +6,10 @@ import re
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from .processor import MappingResult
+if TYPE_CHECKING:
+    from .processor import MappingResult
 
 
 @dataclass(frozen=True, slots=True)
