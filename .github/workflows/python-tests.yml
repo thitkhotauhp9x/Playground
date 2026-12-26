@@ -87,7 +87,7 @@ jobs:
           {
             echo "## Pytest report"
             echo
-            echo "- **HTML report:** download the `pytest.html` file from the [report artifact](${ARTIFACT_URL})."
+            echo "- **HTML report:** download the pytest.html file from the [report artifact](${ARTIFACT_URL})."
             echo "- **JUnit XML:** included in the same artifact."
             echo "- **Check details:** open the **Pytest Results** check for failed-test annotations and suite results."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -167,7 +167,7 @@ jobs:
           {
             echo "## Selenium — ChatGPT guest"
             echo
-            echo "- **HTML report:** download `selenium-guest.html` from the [Selenium report artifact](${ARTIFACT_URL})."
+            echo "- **HTML report:** download selenium-guest.html from the [Selenium report artifact](${ARTIFACT_URL})."
             echo "- **JUnit XML:** included in the same artifact."
             echo "- **Execution mode:** Chrome Headless; no ChatGPT account or saved browser profile."
           } >> "$GITHUB_STEP_SUMMARY"
