@@ -76,6 +76,13 @@ def test_distribution_counts_word_once_and_keeps_variants_visible() -> None:
     assert groups[0].variants[0][1] == ("bəˈnɑːnə", "bəˈnænə")
 
 
+def test_distribution_does_not_assign_partial_multiletter_graphemes() -> None:
+    result = _result(1, "coal", "kəʊl", (("c", "k"), ("oa", "əʊ"), ("l", "l")))
+    total, with_ipa, groups, unclassified = build_pronunciation_distribution("o", [result])
+    assert (total, with_ipa, len(groups)) == (1, 1, 0)
+    assert unclassified[0].word == "coal"
+
+
 def test_distribution_reports_missing_ipa_and_alignment() -> None:
     results = [
         MappingResult(1, "unknown", "Not found", "Mapping unavailable"),
