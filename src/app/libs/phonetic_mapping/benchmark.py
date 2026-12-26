@@ -11,6 +11,8 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from app.libs.dictionaries.request_control import REQUEST_METRICS
+
 from .workers import HARD_MAX_WORKERS, process_words
 
 
@@ -24,6 +26,9 @@ class BenchmarkResult:
     words_succeeded: int
     words_failed: int
     words_not_found: int
+    http_retries: int
+    rate_limit_responses: int
+    network_retries: int
     elapsed_seconds: float
     words_per_second: float
 
@@ -38,9 +43,11 @@ def benchmark_worker_counts(
         if not 1 <= worker_count <= HARD_MAX_WORKERS:
             raise ValueError(f"worker counts must be between 1 and {HARD_MAX_WORKERS}")
 
+        REQUEST_METRICS.reset()
         started_at = time.perf_counter()
         word_results, effective_workers = process_words(words, worker_count)
         elapsed_seconds = time.perf_counter() - started_at
+        metrics = REQUEST_METRICS.snapshot()
         succeeded = sum(result.error is None for result in word_results)
         not_found = sum(result.phonetic == "Not found" for result in word_results)
         total = len(word_results)
@@ -52,6 +59,9 @@ def benchmark_worker_counts(
                 words_succeeded=succeeded,
                 words_failed=total - succeeded,
                 words_not_found=not_found,
+                http_retries=metrics["http_retries"],
+                rate_limit_responses=metrics["rate_limit_responses"],
+                network_retries=metrics["network_retries"],
                 elapsed_seconds=round(elapsed_seconds, 3),
                 words_per_second=round(total / elapsed_seconds, 3)
                 if elapsed_seconds > 0
