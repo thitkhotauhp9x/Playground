@@ -70,3 +70,7 @@ def test_inventory_exposes_multigraph_rules() -> None:
     assert "dd" not in PHONEME_MAPPING
     assert "ð" in PHONEME_MAPPING["d"]
     assert PHONEME_MAPPING["qu"] == ["kw"]
+    assert "t" in PHONEME_MAPPING["g"]
+    assert "əl" in PHONEME_MAPPING["l"]
+    assert "əm" in PHONEME_MAPPING["m"]
+    assert "sə" not in PHONEME_MAPPING["s"]
