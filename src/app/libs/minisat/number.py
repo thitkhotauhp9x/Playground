@@ -1,5 +1,4 @@
 from collections import UserList
-from functools import singledispatch
 
 from sympy import And, Equivalent, Not, Or, Symbol, Xor, numbered_symbols
 from sympy.logic.boolalg import Boolean
@@ -55,38 +54,30 @@ def add(first: Number, second: Number, result: Number) -> Boolean:
     return expr
 
 
-@singledispatch
-def equal(_first, _second) -> Boolean:
+def equal(first: Number, second: Number | list[bool] | int) -> Boolean:
+    if isinstance(second, Number):
+        clauses = [
+            Equivalent(left, right)
+            for left, right in zip(first.data, second.data, strict=True)
+        ]
+        return And(*clauses)
+
+    if isinstance(second, list):
+        clauses = [
+            element if bit else Not(element)
+            for element, bit in zip(first.data, second, strict=True)
+        ]
+        return And(*clauses)
+
+    if isinstance(second, int):
+        binary = int_to_binary(second, len(first))
+        clauses = [
+            element if bit else Not(element)
+            for element, bit in zip(first.data, binary, strict=True)
+        ]
+        return And(*clauses)
+
     raise NotImplementedError("Not implemented")
-
-
-@equal.register
-def _(first: Number, second: Number) -> Boolean:
-    clauses = []
-    for i, j in zip(first.data, second.data, strict=True):
-        clauses.append(Equivalent(i, j))
-    return And(*clauses)
-
-
-@equal.register
-def _(first: Number, second: list[bool]) -> Boolean:
-    clauses = []
-    for element, binary in zip(first.data, second, strict=True):
-        if binary:
-            clauses.append(element)
-        else:
-            clauses.append(Not(element))
-    return And(*clauses)
-
-
-@equal.register
-def _(first: Number, number: int) -> Boolean:
-    binary = int_to_binary(number, len(first))
-    clauses = [
-        element if bit else Not(element)
-        for element, bit in zip(first.data, binary, strict=True)
-    ]
-    return And(*clauses)
 
 
 @singledispatch
