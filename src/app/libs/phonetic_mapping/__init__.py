@@ -34,8 +34,8 @@ def main() -> None:
                 print(mapping_result)
             else:
                 print(word, phonetic, file=sys.stderr)
-        except Exception:
-            print(word, file=sys.stderr)
+        except Exception as error:
+            print(word, error, file=sys.stderr)
             raise
 
 
