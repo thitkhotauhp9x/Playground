@@ -14,7 +14,7 @@ def render_mapping_result(mapping_result: Sequence[tuple[str, str]]) -> str:
         else:
             content += f"<ruby>{grapheme}<rt>{phoneme}</rt></ruby>"
 
-    return """<!doctype html>
+    return f"""<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
@@ -23,4 +23,4 @@ def render_mapping_result(mapping_result: Sequence[tuple[str, str]]) -> str:
     <h1>{content}</h1>
   </body>
 </html>
-""".replace("{content}", content)
+"""
