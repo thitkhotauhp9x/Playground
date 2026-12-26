@@ -32,5 +32,6 @@ def test_constraints_are_satisfiable_for_valid_alignment() -> None:
     assert solve_constraints(constraints) is not False
 
 
-def test_inventory_contains_only_nonempty_grapheme_keys() -> None:
-    assert all(PHONEME_MAPPING)
+def test_inventory_exposes_multigraph_rules() -> None:
+    assert PHONEME_MAPPING["th"] == ["θ", "ð"]
+    assert PHONEME_MAPPING["qu"] == ["kw"]
