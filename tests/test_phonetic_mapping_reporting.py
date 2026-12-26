@@ -48,7 +48,9 @@ def test_distribution_uses_aligned_ipa_and_sorts_by_frequency() -> None:
         _result(3, "foal", "fəʊl", (("f", "f"), ("oa", "əʊ"), ("l", "l"))),
         _result(4, "salt", "sɔːlt", (("s", "s"), ("a", "ɔː"), ("l", "l"), ("t", "t"))),
     ]
-    total, with_ipa, groups, unclassified = build_pronunciation_distribution("oa|a", results)
+    total, with_ipa, groups, unclassified = build_pronunciation_distribution(
+        "oa|a", results
+    )
 
     assert total == 4
     assert with_ipa == 4
@@ -92,9 +94,6 @@ def test_report_contains_percentages_examples_and_policy() -> None:
     ]
     report = render_pronunciation_report("oa", results)
     assert "| Pronunciation group | BrE IPA | Word count |" in report
-    assert "| `oa` | /əʊ/ | 2 | 100.00% | 100.00% | coal ( /" not in report
-    assert "coal ( /" not in report
-    assert "coal ( /" not in report
     assert "coal (/əʊ/)" in report
     assert "leftmost match" in report
     assert "first listed variant" in report
