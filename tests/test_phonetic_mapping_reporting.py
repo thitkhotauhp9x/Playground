@@ -69,7 +69,7 @@ def test_main_uses_input_regex_and_writes_ordered_csv(
         ["1", "cat", "kæt", "c → k; a → æ; t → t"],
         ["2", "dog", "dɒɡ", "d → d; o → ɒ; g → ɡ"],
     ]
-    assert output.replace("\\r\\n", "\\n") == csv_path.read_text(encoding="utf-8-sig")
+    assert output.replace(chr(13) + chr(10), chr(10)) == csv_path.read_text(encoding="utf-8-sig")
     summary_text = summary.read_text(encoding="utf-8")
     assert "Workers effective:** 3" in summary_text
     assert "Successful:** 2" in summary_text
