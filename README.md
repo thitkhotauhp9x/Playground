@@ -1,73 +1,33 @@
-# Playground
+# Formfolk — prompt to SVG
 
-## Yêu cầu
+Generate a simple SVG illustration from a text prompt. The backend uses LangChain's tool calling with LangGraph to draw and review the SVG, and the Next.js page previews and downloads the result.
 
-- Python `>=3.13,<4.0`
-- Poetry 2.x
+## Run the app
 
-## Cài đặt môi trường
+1. Set `OPENAI_API_KEY` in your environment.
+2. Start the FastAPI backend from the repository root:
 
-Tại thư mục dự án, chạy:
+   ```bash
+   poetry run uvicorn app.main:app --app-dir src --reload
+   ```
 
-```powershell
-poetry install
-```
+3. Start the frontend:
 
-Poetry tạo virtual environment trong thư mục `.venv` của dự án (đã được Git bỏ qua). Để mở shell trong môi trường:
+   ```bash
+   cd src/frontend
+   npm run dev
+   ```
 
-```powershell
-poetry env activate
-```
+Open [http://localhost:3000](http://localhost:3000). The page sends prompts to `http://localhost:8000/svgdrawer`. Set `NEXT_PUBLIC_API_URL` if the API runs at a different origin.
 
-Hoặc chạy lệnh Python trực tiếp mà không cần kích hoạt shell:
+## API
 
-```powershell
-poetry run python --version
-poetry run python -m pip list
-```
+`POST /svgdrawer` accepts `{ "prompt": "A blue whale beneath the stars" }` and returns an `image/svg+xml` file. Prompts must contain 1–500 characters.
 
-## Chạy mã nguồn
+## SVG art direction
 
-Các module nằm trong `src/playground`. Sau khi cài dependencies, chạy module cần thiết bằng `poetry run`, ví dụ:
+Generated illustrations use a 300 × 200 canvas with an 18-unit safe margin and a centered subject that fills about 55–70% of the canvas height. The default style is a flat, soft-edged vector illustration with a clear silhouette and 8–18 purposeful shapes. Paired features should have consistent proportions, and small identifying details should remain readable.
 
-```powershell
-poetry run python -m playground.chat
-```
+The default palette is limited to five colors: cream `#F7F3E8`, dark brown outline `#3D342F`, leaf green `#78966B`, warm yellow `#E8B95B`, and coral `#D97862`. Main outlines use the dark brown at 2.5–3 units with rounded joins/caps where applicable. User-requested styles can override the default style while keeping the layout legible.
 
-Lưu ý: source hiện có import các module `hat.*`, nhưng package chứa các module đó chưa được khai báo trong `pyproject.toml`. Cần bổ sung/cài dependency tương ứng trước khi chạy những module phụ thuộc vào `hat`.
-
-## Tạo SVG từ prompt
-
-Đặt OpenAI API key trong biến môi trường. Trong PowerShell, thiết lập tạm cho phiên hiện tại:
-
-```powershell
-$env:OPENAI_API_KEY = "your-api-key"
-```
-
-Tạo ảnh SVG bằng lệnh:
-
-```powershell
-poetry run playground-svg "A friendly orange cat sitting under a starry night sky" --output images/cat.svg
-```
-
-Có thể chọn model khác bằng `--model`, ví dụ `--model gpt-4o`. SVG mặc định được lưu tại `output.svg` nếu không truyền `--output`. Không commit API key vào repository.
-
-## Quản lý dependencies
-
-Thêm dependency runtime:
-
-```powershell
-poetry add <package>
-```
-
-Thêm dependency chỉ dùng khi phát triển:
-
-```powershell
-poetry add --group dev <package>
-```
-
-Đồng bộ môi trường theo lockfile:
-
-```powershell
-poetry sync
-```
+The drawer supports SVG `path` shapes with `M`, `L`, `H`, `V`, `C`, `S`, `Q`, `T`, `A`, and `Z` commands. Use cubic/quadratic curves for organic silhouettes and details. Path data is length-limited and restricted to SVG path command characters before it is added to the document.
