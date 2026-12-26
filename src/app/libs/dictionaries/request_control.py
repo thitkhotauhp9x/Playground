@@ -36,6 +36,14 @@ class RequestRateLimiter:
                 time.sleep(delay)
             self._next_request_at = time.monotonic() + self.min_interval
 
+    def defer_for(self, seconds: float) -> None:
+        """Pause all workers until a server-requested cooldown has elapsed."""
+        with self._lock:
+            self._next_request_at = max(
+                self._next_request_at,
+                time.monotonic() + max(0.0, seconds),
+            )
+
 
 def _retry_after_seconds(value: str | None) -> float | None:
     """Parse Retry-After as delta seconds or an HTTP date."""
@@ -86,7 +94,6 @@ def request_with_retry(
         raise ValueError("max_attempts must be at least 1")
 
     get_request = request_get or get
-    last_error: Exception | None = None
     for attempt in range(max_attempts):
         _OXFORD_RATE_LIMITER.wait_for_slot()
         try:
@@ -95,24 +102,24 @@ def request_with_retry(
                 headers={"User-Agent": "Mozilla/5.0"},
                 timeout=timeout,
             )
-            if response.status_code not in RETRYABLE_STATUS_CODES:
-                response.raise_for_status()
-                return response
-
-            retry_after = _retry_after_seconds(response.headers.get("Retry-After"))
-            response.close()
-            if attempt == max_attempts - 1:
-                response.raise_for_status()
-
-            time.sleep(
-                retry_after if retry_after is not None else _backoff_seconds(attempt)
-            )
-        except requests.exceptions.RequestException as error:
-            last_error = error
+        except requests.exceptions.RequestException:
             if attempt == max_attempts - 1:
                 raise
             time.sleep(_backoff_seconds(attempt))
+            continue
 
-    if last_error is not None:
-        raise last_error
+        if response.status_code not in RETRYABLE_STATUS_CODES:
+            response.raise_for_status()
+            return response
+
+        retry_after = _retry_after_seconds(response.headers.get("Retry-After"))
+        response.close()
+        if attempt == max_attempts - 1:
+            response.raise_for_status()
+
+        if retry_after is not None:
+            _OXFORD_RATE_LIMITER.defer_for(retry_after)
+        else:
+            time.sleep(_backoff_seconds(attempt))
+
     raise RuntimeError("Oxford request failed without a response")
