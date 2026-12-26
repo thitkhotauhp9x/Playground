@@ -71,7 +71,7 @@ def _(first: Number, second: Number) -> Boolean:
 @equal.register
 def _(first: Number, second: list[bool]) -> Boolean:
     clauses = []
-    for element, binary in zip(first.data, second):
+    for element, binary in zip(first.data, second, strict=True):
         if binary:
             clauses.append(element)
         else:
@@ -81,7 +81,12 @@ def _(first: Number, second: list[bool]) -> Boolean:
 
 @equal.register
 def _(first: Number, number: int) -> Boolean:
-    return equal(first, int_to_binary(number, len(first)))
+    binary = int_to_binary(number, len(first))
+    clauses = [
+        element if bit else Not(element)
+        for element, bit in zip(first.data, binary, strict=True)
+    ]
+    return And(*clauses)
 
 
 @singledispatch
