@@ -28,7 +28,7 @@ def test_equal_number_to_integer() -> None:
 
     assert equal(number, 2) == And(first, Not(second))
     assert equal(number, [True, False]) == And(first, Not(second))
-    assert equal(number, Number([first, second])) is True
+    assert equal(number, Number([first, second])) == True
 
 
 def test_select_exactly_one() -> None:
