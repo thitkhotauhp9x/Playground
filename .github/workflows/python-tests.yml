@@ -79,6 +79,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Add report links to workflow summary
+        if: always()
+        env:
+          ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+        run: |
+          {
+            echo "## Pytest report"
+            echo
+            echo "- **HTML report:** download the `pytest.html` file from the [report artifact](${ARTIFACT_URL})."
+            echo "- **JUnit XML:** included in the same artifact."
+            echo "- **Check details:** open the **Pytest Results** check for failed-test annotations and suite results."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   selenium-guest-smoke:
     name: Selenium — ChatGPT guest smoke test
     runs-on: ubuntu-latest
@@ -159,15 +172,3 @@ jobs:
             echo "- **Execution mode:** Chrome Headless; no ChatGPT account or saved browser profile."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Add report links to workflow summary
-        if: always()
-        env:
-          ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
-        run: |
-          {
-            echo "## Pytest report"
-            echo
-            echo "- **HTML report:** download the `pytest.html` file from the [report artifact](${ARTIFACT_URL})."
-            echo "- **JUnit XML:** included in the same artifact."
-            echo "- **Check details:** open the **Pytest Results** check for failed-test annotations and suite results."
-          } >> "$GITHUB_STEP_SUMMARY"
