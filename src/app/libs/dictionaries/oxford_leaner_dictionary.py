@@ -32,7 +32,6 @@ def get_definition(word: str, timeout: int | None) -> Response:
     try:
         response = request_with_retry(url, timeout)
     except requests.HTTPError as error:
-        # Oxford 404 means no entry and is eligible for short-lived negative caching.
         if error.response is None or error.response.status_code != 404:
             raise
         response = error.response
@@ -58,11 +57,15 @@ class OxfordLearnerDictionary:
         response = get_definition(self.word, self.timeout)
         return BeautifulSoup(response.text, "html.parser")
 
-    def phonetic_br(self):
+    def phonetics_br(self) -> tuple[str, ...]:
+        """Return all BrE IPA variants in Oxford's displayed order."""
         results = self.soup.select("div.top-container div.phons_br span.phon")
-        if results:
-            return results[0].text
-        return None
+        return tuple(dict.fromkeys(item.get_text(strip=True) for item in results if item.get_text(strip=True)))
+
+    def phonetic_br(self):
+        """Return the primary BrE IPA variant (backward-compatible API)."""
+        variants = self.phonetics_br()
+        return variants[0] if variants else None
 
     @property
     def main_column(self):
