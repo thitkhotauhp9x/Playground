@@ -1,11 +1,11 @@
-"""Grapheme-to-phoneme candidates supported by the mapping engine."""
+""""Grapheme-to-phoneme candidates supported by the mapping engine."""
 
 PHONEME_MAPPING: dict[str, list[str]] = {
     "a": ["eɪ", "e", "æ", "ʌ", "ɒ", "ɑː", "ɔː", "ɪ", "ə", "aɪ", "a", "eə", ""],
-    "e": ["iː", "i", "e", "ɪ", "ə", "ɜː", ""],
+    "e": ["iː", "i", "e", "ɪ", "ə", "ɜː", "eə", ""],
     "i": ["aɪ", "iː", "ɪ", "ə", "i", ""],
     "o": ["əʊ", "ʌ", "ɒ", "ɑː", "ɔː", "uː", "ʊ", "ɪ", "ə", "ɔ", ""],
-    "u": ["uː", "juː", "jʊə", "ʌ", "ʊ", "ɪ", "ə", ""],
+    "u": ["uː", "juː", "jʊə", "ʌ", "ʊ", "ɪ", "ə", "ɜː", ""],
     "b": ["b", ""],
     "c": ["s", "k", "ʃ", "tʃ", ""],
     "d": ["d", "dʒ", "t", ""],
@@ -16,7 +16,7 @@ PHONEME_MAPPING: dict[str, list[str]] = {
     "k": ["k", ""],
     "l": ["l", ""],
     "m": ["m", ""],
-    "n": ["n", ""],
+    "n": ["n", "ŋ", ""],
     "p": ["p", "f", ""],
     "qu": ["kw"],
     "r": ["r", ""],
