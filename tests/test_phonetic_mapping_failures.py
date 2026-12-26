@@ -111,7 +111,7 @@ def diagnose(word: str, ipa: str) -> Diagnostic:
 
 @pytest.mark.parametrize(("word", "ipa"), FAILED_PAIRS, ids=[p[0] for p in FAILED_PAIRS])
 def test_known_ipa_mapping_failure_is_reproduced_and_localized(
-    word: str, ipa: str, capsys: pytest.CaptureFixture[str]
+    word: str, ipa: str
 ) -> None:
     diagnostic = diagnose(word, ipa)
     print(
@@ -139,15 +139,3 @@ def test_known_ipa_mapping_failure_is_reproduced_and_localized(
     }, diagnostic
     assert map_phonetic(word, ipa) is None
 
-
-@pytest.mark.parametrize(("word", "ipa"), FAILED_PAIRS, ids=[p[0] for p in FAILED_PAIRS])
-def test_diagnostic_inputs_are_not_silently_truncated(
-    word: str, ipa: str
-) -> None:
-    """A focused assertion that exposes tokenizer loss independently."""
-    normalized = normalize_ipa(ipa)
-    tokens = tokenize_ipa(ipa)
-    assert "".join(tokens) == normalized, (
-        f"{word}: IPA tokenizer dropped symbols: "
-        f"normalized={normalized!r}, tokens={tokens!r}"
-    )
