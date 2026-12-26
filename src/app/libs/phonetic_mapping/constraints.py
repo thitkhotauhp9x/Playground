@@ -2,13 +2,13 @@
 
 from itertools import combinations
 
-from sympy import And, Not, Or, S
+from sympy import And, Not, Or, S, Symbol
 from sympy.logic.boolalg import Boolean
 
 from .candidates import MappingCandidate
 
 
-def _exactly_one(variables: list[Boolean]) -> Boolean:
+def _exactly_one(variables: list[Symbol]) -> Boolean:
     """Return a SymPy expression requiring exactly one variable to be true."""
     if not variables:
         return S.false
