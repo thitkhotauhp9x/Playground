@@ -28,6 +28,7 @@ def test_benchmark_compares_worker_counts_without_network(monkeypatch) -> None:
     assert all(result.words_succeeded == 2 for result in results)
     assert all(result.words_failed == 1 for result in results)
     assert all(result.words_not_found == 1 for result in results)
+    assert all(result.rate_limit_responses == 0 for result in results)
     assert [result.elapsed_seconds for result in results] == [1.0, 2.0, 3.0, 4.0]
 
 
