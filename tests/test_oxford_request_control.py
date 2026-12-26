@@ -30,7 +30,6 @@ def test_request_retries_429_and_honors_retry_after() -> None:
     limited = Mock(status_code=429, headers={"Retry-After": "2"})
     success = Mock(status_code=200, headers={})
     calls = Mock(side_effect=[limited, success])
-    limiter = request_control._OXFORD_RATE_LIMITER
 
     response = request_control.request_with_retry(
         "https://example.test/word",
@@ -41,7 +40,7 @@ def test_request_retries_429_and_honors_retry_after() -> None:
     assert response is success
     assert calls.call_count == 2
     limited.close.assert_called_once()
-    assert limiter._next_request_at == 3.0
+    request_control.time.sleep.assert_called_once_with(2.0)
 
 
 def test_request_retries_transient_server_error(monkeypatch) -> None:
