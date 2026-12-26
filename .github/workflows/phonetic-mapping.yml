@@ -7,6 +7,11 @@ on:
         description: "Regular expression used to search English words (e.g. al$)"
         required: true
         type: string
+      max_workers:
+        description: "Maximum concurrent Oxford lookups (default: 4, hard cap: 8)"
+        required: false
+        default: 4
+        type: number
 
 permissions:
   contents: read
@@ -35,16 +40,21 @@ jobs:
       - name: Install project dependencies
         run: poetry install --only main --no-interaction --no-ansi
 
-      - name: Run regex lookup and export CSV
+      - name: Run concurrent regex lookup and export CSV
         env:
           REGEX: ${{ inputs.regex }}
+          MAX_WORKERS: ${{ inputs.max_workers }}
           PHONETIC_MAPPING_CSV: phonetic-mapping-results.csv
         run: |
           if [ -z "$REGEX" ]; then
             echo "::error::The regex input must not be empty."
             exit 1
           fi
-          poetry run python -m app.libs.phonetic_mapping.main "$REGEX"
+          if ! [[ "$MAX_WORKERS" =~ ^[0-9]+$ ]] || [ "$MAX_WORKERS" -lt 1 ] || [ "$MAX_WORKERS" -gt 8 ]; then
+            echo "::error::max_workers must be an integer between 1 and 8."
+            exit 1
+          fi
+          poetry run python -m app.libs.phonetic_mapping.main "$REGEX" --max-workers "$MAX_WORKERS"
 
       - name: Upload CSV report
         if: ${{ always() }}
