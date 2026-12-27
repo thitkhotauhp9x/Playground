@@ -43,9 +43,18 @@ def generate_joint_candidates(
     candidate_index = 0
 
     for spelling_start in range(len(spelling)):
-        for grapheme, phoneme_choices in PHONEME_MAPPING.items():
-            if not spelling.startswith(grapheme, spelling_start):
-                continue
+        matching_graphemes = [
+            (grapheme, choices)
+            for grapheme, choices in PHONEME_MAPPING.items()
+            if spelling.startswith(grapheme, spelling_start)
+        ]
+        if not matching_graphemes:
+            raise ValueError(
+                "No phoneme candidates configured for letter "
+                f"{spelling[spelling_start]!r}"
+            )
+
+        for grapheme, phoneme_choices in matching_graphemes:
 
             spelling_end = spelling_start + len(grapheme)
             for phoneme in phoneme_choices:
