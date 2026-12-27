@@ -15,15 +15,29 @@ def build_joint_constraints(
     spelling_length: int,
     phoneme_length: int,
 ) -> list[Boolean]:
-    """Require one continuous path from (0, 0) to the final grid coordinate.
+    """Build Boolean constraints that force candidates to form one path.
 
-    Every selected edge consumes a non-empty spelling span and an optional
-    phoneme span. Flow conservation plus cardinality constraints prevents gaps,
-    overlaps, branching, and reordered alignments.
+    Each candidate is a directed edge from its ``start_node`` to its
+    ``end_node``. The returned list contains these constraints:
 
-    A two-edge path from the start to the final coordinate is satisfiable:
+    * Exactly one candidate leaves ``(0, 0)``.
+    * Exactly one candidate enters ``(spelling_length, phoneme_length)``.
+    * At every intermediate node, an edge enters if and only if an edge
+      leaves (flow conservation).
+    * At every intermediate node, at most one candidate enters and at most
+      one candidate leaves (no branching or merging).
 
-    >>> from sympy import And, Symbol, satisfiable
+    The intermediate-node rules allow a node to be unused (zero incoming and
+    zero outgoing edges), or used by exactly one incoming and one outgoing
+    edge. Together with the endpoint rules and the forward-only candidate
+    edges, this describes a continuous, non-branching alignment path.
+
+    For a path consisting of ``qu -> k`` followed by ``ee -> i``, the
+    constraints require both candidates to be selected. There are two
+    endpoint constraints and three constraints for the single intermediate
+    node ``(2, 1)``:
+
+    >>> from sympy import Symbol
     >>> first = JointMappingCandidate(
     ...     Symbol("qu_k"), "qu", "k", 0, 2, 0, 1
     ... )
@@ -33,10 +47,19 @@ def build_joint_constraints(
     >>> constraints = build_joint_constraints([first, second], 4, 2)
     >>> len(constraints)
     5
-    >>> satisfiable(And(*constraints)) is not False
+    >>> assignment = {first.variable: True, second.variable: True}
+    >>> all(constraint.subs(assignment) is S.true for constraint in constraints)
     True
 
-    An empty candidate list is unsatisfiable because no path can be formed:
+    If the second candidate is not selected, the endpoint and flow
+    conservation requirements are violated, so the assignment is rejected:
+
+    >>> broken_assignment = {first.variable: True, second.variable: False}
+    >>> any(constraint.subs(broken_assignment) is S.false for constraint in constraints)
+    True
+
+    No candidates means there is no edge leaving the start or entering the
+    end, so the returned constraint is explicitly false:
 
     >>> build_joint_constraints([], 0, 0) == [S.false]
     True
