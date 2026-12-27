@@ -76,3 +76,9 @@ def test_inventory_exposes_multigraph_rules() -> None:
     assert "əl" in PHONEME_MAPPING["l"]
     assert "əm" in PHONEME_MAPPING["m"]
     assert "sə" not in PHONEME_MAPPING["s"]
+
+
+def test_inventory_includes_additional_user_requested_vowel_mappings() -> None:
+    assert "ju" in PHONEME_MAPPING["u"]
+    assert "ɜː" in PHONEME_MAPPING["i"]
+    assert "ɒ" in PHONEME_MAPPING["e"]
