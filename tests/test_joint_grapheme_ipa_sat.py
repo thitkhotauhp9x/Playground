@@ -1,0 +1,43 @@
+"""Tests for joint SAT spelling segmentation and IPA alignment."""
+
+from app.libs.phonetic_mapping.mapper import map_phonetic
+from app.libs.phonetic_mapping.segmentation import generate_joint_candidates
+
+
+def test_candidate_generation_does_not_commit_to_greedy_spelling_tokens() -> None:
+    candidates = generate_joint_candidates("newsreel", "njuːzriːl")
+
+    spans = {
+        (candidate.grapheme, candidate.phoneme)
+        for candidate in candidates
+    }
+
+    assert ("e", "iː") in spans
+    assert ("ew", "juː") in spans
+    assert ("ee", "iː") in spans
+
+
+def test_joint_sat_finds_multi_character_grapheme_segmentation() -> None:
+    result = map_phonetic("newsreel", "/ˈnjuːzriːl/")
+
+    assert result is not None
+    assert result == [
+        ("n", "n"),
+        ("ew", "juː"),
+        ("s", "z"),
+        ("r", "r"),
+        ("ee", "iː"),
+        ("l", "l"),
+    ]
+
+
+def test_joint_sat_preserves_existing_single_character_mapping() -> None:
+    assert map_phonetic("cat", "/kæt/") == [
+        ("c", "k"),
+        ("a", "æ"),
+        ("t", "t"),
+    ]
+
+
+def test_joint_sat_returns_none_when_no_complete_path_exists() -> None:
+    assert map_phonetic("newsreel", "/ˈnjuːzriːx/") is None
