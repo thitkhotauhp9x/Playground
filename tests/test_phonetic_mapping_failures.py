@@ -164,3 +164,38 @@ def test_known_ipa_mapping_is_successful(
 
     # Regression expectation: each recorded BrE IPA pair must be alignable.
     assert map_phonetic(word, ipa) is not None
+
+
+# Exact 15 word/BrE IPA pairs from workflow run #52031079121.
+# Keep these separate from older failure batches so the artifact provenance
+# and requested regression coverage remain explicit.
+WORKFLOW_52031079121_FAILED_PAIRS = [
+    ("amputee", "/ˌæmpjuˈtiː/"),
+    ("birdseed", "/ˈbɜːdsiːd/"),
+    ("entree", "/ˈɒntreɪ/"),
+    ("examinee", "/ɪɡˌzæmɪˈniː/"),
+    ("fenugreek", "/ˈfenjuɡriːk/"),
+    ("needlework", "/ˈniːdlwɜːk/"),
+    ("newsreel", "/ˈnjuːzriːl/"),
+    ("refugee", "/ˌrefjuˈdʒiː/"),
+    ("retiree", "/rɪˌtaɪəˈriː/"),
+    ("shirtsleeve", "/ˈʃɜːtsliːv/"),
+    ("soiree", "/ˈswɑːreɪ/"),
+    ("thirteen", "/ˌθɜːˈtiːn/"),
+    ("thirteenth", "/ˌθɜːˈtiːnθ/"),
+    ("tureen", "/tjuˈriːn/"),
+    ("workweek", "/ˈwɜːkwiːk/"),
+]
+
+
+@pytest.mark.parametrize(
+    ("word", "ipa"),
+    WORKFLOW_52031079121_FAILED_PAIRS,
+    ids=[word for word, _ in WORKFLOW_52031079121_FAILED_PAIRS],
+)
+def test_workflow_52031079121_failed_pairs_are_mappable(
+    word: str, ipa: str
+) -> None:
+    """Regression coverage for all 15 failures in the referenced Actions run."""
+    result = map_phonetic(word, ipa)
+    assert result is not None, f"Could not map {word!r} with BrE IPA {ipa!r}"
