@@ -1,25 +1,13 @@
 """Build SAT constraints for a monotonic path through the alignment grid."""
 
 from collections import defaultdict
-from itertools import combinations
 
-from sympy import And, Equivalent, Not, Or, S, Symbol
+from sympy import Equivalent, Or, S, Symbol
 from sympy.logic.boolalg import Boolean
 
+from app.libs.minisat import select
+
 from .segmentation import JointMappingCandidate
-
-
-def _at_most_one(variables: list[Symbol]) -> list[Boolean]:
-    return [
-        Or(Not(left), Not(right))
-        for left, right in combinations(variables, 2)
-    ]
-
-
-def _exactly_one(variables: list[Symbol]) -> Boolean:
-    if not variables:
-        return S.false
-    return And(Or(*variables), *_at_most_one(variables))
 
 
 def build_joint_constraints(
@@ -30,8 +18,8 @@ def build_joint_constraints(
     """Require one continuous path from (0, 0) to the final grid coordinate.
 
     Every selected edge consumes a non-empty spelling span and an optional
-    phoneme span. Flow conservation plus at-most-one incoming/outgoing edge
-    prevents gaps, overlaps, branching, and reordered alignments.
+    phoneme span. Flow conservation plus cardinality constraints prevents gaps,
+    overlaps, branching, and reordered alignments.
     """
     if not candidates:
         return [S.false]
@@ -47,8 +35,8 @@ def build_joint_constraints(
     end = (spelling_length, phoneme_length)
     nodes = set(incoming) | set(outgoing)
     constraints: list[Boolean] = [
-        _exactly_one(outgoing.get(start, [])),
-        _exactly_one(incoming.get(end, [])),
+        select(outgoing.get(start, []), 1),
+        select(incoming.get(end, []), 1),
     ]
 
     for node in nodes - {start, end}:
@@ -58,7 +46,11 @@ def build_joint_constraints(
         has_outgoing = Or(*node_outgoing) if node_outgoing else S.false
 
         constraints.append(Equivalent(has_incoming, has_outgoing))
-        constraints.extend(_at_most_one(node_incoming))
-        constraints.extend(_at_most_one(node_outgoing))
+        constraints.append(
+            Or(select(node_incoming, 0), select(node_incoming, 1))
+        )
+        constraints.append(
+            Or(select(node_outgoing, 0), select(node_outgoing, 1))
+        )
 
     return constraints
