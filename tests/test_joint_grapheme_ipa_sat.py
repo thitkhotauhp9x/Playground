@@ -22,6 +22,15 @@ def test_joint_sat_finds_multi_character_grapheme_segmentation() -> None:
     assert ("ew", "juː") in result
 
 
+def test_joint_sat_handles_script_g_in_ipa() -> None:
+    result = map_phonetic("examinee", "/ɪɡˌzæmɪˈniː/")
+
+    assert result is not None
+    assert "".join(grapheme for grapheme, _ in result) == "examinee"
+    assert "".join(phoneme for _, phoneme in result) == "ɪgzæmɪniː"
+    assert ("x", "gz") in result
+
+
 def test_joint_sat_preserves_existing_single_character_mapping() -> None:
     assert map_phonetic("cat", "/kæt/") == [
         ("c", "k"),
