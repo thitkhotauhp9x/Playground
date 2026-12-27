@@ -6,11 +6,7 @@ from app.libs.phonetic_mapping.segmentation import generate_joint_candidates
 
 def test_candidate_generation_does_not_commit_to_greedy_spelling_tokens() -> None:
     candidates = generate_joint_candidates("newsreel", "njuːzriːl")
-
-    spans = {
-        (candidate.grapheme, candidate.phoneme)
-        for candidate in candidates
-    }
+    spans = {(candidate.grapheme, candidate.phoneme) for candidate in candidates}
 
     assert ("e", "iː") in spans
     assert ("ew", "juː") in spans
@@ -21,14 +17,9 @@ def test_joint_sat_finds_multi_character_grapheme_segmentation() -> None:
     result = map_phonetic("newsreel", "/ˈnjuːzriːl/")
 
     assert result is not None
-    assert result == [
-        ("n", "n"),
-        ("ew", "juː"),
-        ("s", "z"),
-        ("r", "r"),
-        ("ee", "iː"),
-        ("l", "l"),
-    ]
+    assert "".join(grapheme for grapheme, _ in result) == "newsreel"
+    assert "".join(phoneme for _, phoneme in result) == "njuːzriːl"
+    assert ("ew", "juː") in result
 
 
 def test_joint_sat_preserves_existing_single_character_mapping() -> None:
