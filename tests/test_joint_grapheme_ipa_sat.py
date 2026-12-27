@@ -31,6 +31,16 @@ def test_joint_sat_handles_script_g_in_ipa() -> None:
     assert ("x", "gz") in result
 
 
+def test_joint_sat_handles_multigraph_and_loanword_vowel_variants() -> None:
+    entree = map_phonetic("entree", "/ˈɒntreɪ/")
+    soiree = map_phonetic("soiree", "/ˈswɑːreɪ/")
+
+    assert entree is not None
+    assert "".join(phoneme for _, phoneme in entree) == "ɒntreɪ"
+    assert soiree is not None
+    assert "".join(phoneme for _, phoneme in soiree) == "swɑːreɪ"
+    assert ("oi", "wɑː") in soiree
+
 def test_joint_sat_preserves_existing_single_character_mapping() -> None:
     assert map_phonetic("cat", "/kæt/") == [
         ("c", "k"),
