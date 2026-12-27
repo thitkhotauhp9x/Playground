@@ -20,6 +20,26 @@ def build_joint_constraints(
     Every selected edge consumes a non-empty spelling span and an optional
     phoneme span. Flow conservation plus cardinality constraints prevents gaps,
     overlaps, branching, and reordered alignments.
+
+    A two-edge path from the start to the final coordinate is satisfiable:
+
+    >>> from sympy import And, Symbol, satisfiable
+    >>> first = JointMappingCandidate(
+    ...     Symbol("qu_k"), "qu", "k", 0, 2, 0, 1
+    ... )
+    >>> second = JointMappingCandidate(
+    ...     Symbol("ee_i"), "ee", "i", 2, 4, 1, 2
+    ... )
+    >>> constraints = build_joint_constraints([first, second], 4, 2)
+    >>> len(constraints)
+    5
+    >>> satisfiable(And(*constraints)) is not False
+    True
+
+    An empty candidate list is unsatisfiable because no path can be formed:
+
+    >>> build_joint_constraints([], 0, 0) == [S.false]
+    True
     """
     if not candidates:
         return [S.false]
