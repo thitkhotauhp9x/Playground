@@ -1,45 +1,45 @@
-"""Orchestrate spelling tokenization, candidate generation, and SAT solving."""
+"""Map spelling graphemes to IPA using joint SAT segmentation and alignment."""
 
-from .candidates import MappingCandidate, generate_candidates
-from .constraints import build_constraints
-from .phonemes import tokenize_ipa
+from .joint_constraints import build_joint_constraints
+from .phonemes import normalize_ipa
+from .segmentation import generate_joint_candidates
 from .solver import solve_constraints
-from .tokenizer import tokenize_spelling
 
 
 def map_phonetic(word: str, phonetic: str) -> list[tuple[str, str]] | None:
-    """Align spelling graphemes with IPA chunks using SymPy's SAT solver.
+    """Jointly segment spelling and align it with normalized IPA.
 
-    None means that no valid alignment exists. The public return shape is
-    retained for compatibility with existing callers.
+    SAT selects a continuous path through spelling/IPA coordinates. None
+    means no complete inventory-supported alignment exists. The public return
+    shape remains compatible with existing callers.
     """
-    graphemes = tokenize_spelling(word)
-    target = "".join(tokenize_ipa(phonetic))
+    spelling = word.lower()
+    target = normalize_ipa(phonetic)
 
-    if not graphemes:
+    if not spelling:
         return [] if not target else None
 
-    candidates_by_grapheme = generate_candidates(graphemes, target)
-    if any(not candidates for candidates in candidates_by_grapheme):
-        return None
-
-    constraints = build_constraints(candidates_by_grapheme, len(target))
+    candidates = generate_joint_candidates(spelling, target)
+    constraints = build_joint_constraints(
+        candidates,
+        spelling_length=len(spelling),
+        phoneme_length=len(target),
+    )
     solution = solve_constraints(constraints)
     if solution is False:
         return None
 
-    result: list[tuple[str, str]] = []
-    for grapheme, candidates in zip(graphemes, candidates_by_grapheme, strict=True):
-        selected: MappingCandidate | None = next(
-            (
-                candidate
-                for candidate in candidates
-                if solution.get(candidate.variable, False)
-            ),
-            None,
-        )
-        if selected is None:
-            return None
-        result.append((grapheme, selected.phoneme))
+    selected = [
+        candidate
+        for candidate in candidates
+        if solution.get(candidate.variable, False)
+    ]
+    selected.sort(key=lambda candidate: candidate.spelling_start)
+
+    result = [(candidate.grapheme, candidate.phoneme) for candidate in selected]
+    if "".join(grapheme for grapheme, _ in result) != spelling:
+        return None
+    if "".join(phoneme for _, phoneme in result) != target:
+        return None
 
     return result

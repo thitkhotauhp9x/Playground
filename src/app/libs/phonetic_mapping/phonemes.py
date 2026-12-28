@@ -23,7 +23,7 @@ def normalize_ipa(phonetic: str) -> str:
     This retains the engine's current supported-symbol behavior. Expanding IPA
     coverage and rejecting unknown symbols are intentionally separate changes.
     """
-    normalized = phonetic.lower()
+    normalized = phonetic.lower().replace("ɡ", "g")
     for marker in ("/", "[", "]", "(", ")", "ˈ", "ˌ", " "):
         normalized = normalized.replace(marker, "")
     return normalized

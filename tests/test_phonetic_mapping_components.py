@@ -11,7 +11,7 @@ from app.libs.phonetic_mapping.tokenizer import tokenize_spelling
 
 
 def test_tokenize_spelling_prefers_longest_grapheme() -> None:
-    assert tokenize_spelling("queen") == ["qu", "e", "e", "n"]
+    assert tokenize_spelling("queen") == ["qu", "ee", "n"]
     assert tokenize_spelling("bath") == ["b", "a", "t", "h"]
 
 
