@@ -176,8 +176,12 @@ Mỗi Node nên lưu:
 - Trạng thái validation.
 - Trạng thái mở rộng (chưa mở rộng, đang mở rộng, đã mở rộng, bị cắt tỉa).
 - Metadata và dấu thời gian cần thiết.
+- Trạng thái nhánh: active, suspended, pruned, failed hoặc solved.
+- Lý do nhánh bị dừng, bị cắt tỉa hoặc được khôi phục.
+- Phiên bản State và tham chiếu đến checkpoint gần nhất (nếu có).
+- Số lần Revision và Recovery đã thực hiện.
 
-Không nên chỉ lưu một chuỗi Thought nối tiếp nếu mục tiêu là hỗ trợ nhiều chiến lược tìm kiếm và truy vết cây.
+Không nên chỉ lưu một chuỗi Thought nối tiếp nếu mục tiêu là hỗ trợ nhiều chiến lược tìm kiếm và truy vết cây. Cần giữ phân biệt giữa Node đã bị loại khỏi frontier và Node đã bị xóa: loại khỏi frontier không đồng nghĩa với xóa dữ liệu hoặc mất khả năng khôi phục.
 
 ## 6. Chiến lược tìm kiếm
 
@@ -213,6 +217,189 @@ Không nên chỉ lưu một chuỗi Thought nối tiếp nếu mục tiêu là 
 
 Khi hết ngân sách mà chưa xác minh được lời giải, kết quả phải được đánh dấu là chưa tìm thấy lời giải đã xác minh, không được tự động coi candidate tốt nhất là lời giải đúng.
 
+## 6.3. Ba cơ chế phục hồi: Backtracking, Revision và Recovery
+
+Framework cần hỗ trợ cả ba cơ chế, nhưng phải xem chúng là ba thao tác khác nhau. Không gộp tất cả vào một hàm `backtrack()`.
+
+| Cơ chế | Mục đích | Thao tác chính | Có tạo State mới không? |
+|---|---|---|---|
+| Backtracking | Rời nhánh hiện tại để thử một lựa chọn khác | Chuyển quyền tìm kiếm về một Node tổ tiên hoặc điểm phân nhánh còn lựa chọn chưa thử | Không nhất thiết |
+| Revision | Sửa hướng suy luận hoặc State dựa trên feedback | Gọi Revision Module để đề xuất một Thought/State thay thế | Có; phải tạo phiên bản hoặc Node mới |
+| Recovery | Khôi phục nhánh đã tạm dừng hoặc checkpoint để tiếp tục | Đưa Node/nhánh đủ điều kiện trở lại frontier hoặc nạp checkpoint | Không nhất thiết |
+
+### 6.3.1. Backtracking — quay lui qua nhánh khác
+
+Backtracking được kích hoạt khi nhánh hiện tại:
+
+- Được Validator xác nhận là invalid.
+- Bị đánh giá là dead-end và chính sách tìm kiếm cho phép loại bỏ.
+- Không thể mở rộng thêm.
+- Vượt giới hạn riêng của nhánh (ví dụ độ sâu hoặc số lần thử).
+- Bị người điều phối tìm kiếm yêu cầu chuyển sang nhánh khác.
+
+Quy trình:
+
+1. Đánh dấu Node hiện tại hoặc nhánh hiện tại là failed hoặc exhausted, kèm nguyên nhân.
+2. Đi ngược quan hệ Parent để tìm điểm phân nhánh gần nhất còn Child chưa được thử.
+3. Chọn Child tiếp theo theo thứ tự hoặc chính sách của Search Strategy.
+4. Tiếp tục mở rộng từ Child đó.
+5. Nếu không còn lựa chọn, tiếp tục quay lui lên tổ tiên.
+6. Nếu toàn bộ cây không còn nhánh khả dụng, kết thúc với trạng thái exhausted.
+
+Backtracking không được xóa Node hoặc sửa lịch sử đã ghi. Nó chỉ thay đổi vị trí/ưu tiên tìm kiếm. Thứ tự thử nhánh phải xác định được để có thể tái hiện quá trình.
+
+### 6.3.2. Revision — yêu cầu mô hình sửa hướng suy luận
+
+Revision dùng khi nhánh có thể cứu vãn bằng cách sửa một bước suy luận, thay vì chỉ bỏ nhánh và thử lựa chọn khác.
+
+Đầu vào của Revision Module:
+
+- Problem và State hiện tại.
+- Thought hoặc bước suy luận cần xem xét lại.
+- Feedback từ Evaluator, Validator hoặc lỗi thực thi.
+- Các ràng buộc phải giữ nguyên.
+- Lịch sử Revision của Node để tránh lặp lại cùng một đề xuất.
+
+Đầu ra:
+
+- Một hoặc nhiều Revised Thought candidates.
+- Giải thích ngắn gọn nội dung đã thay đổi.
+- Tham chiếu đến Node/State nguồn.
+- Không tự xác nhận tính đúng đắn của kết quả.
+
+Quy tắc bắt buộc:
+
+- Revision phải tạo Node mới hoặc State version mới; không ghi đè State cũ.
+- Node mới phải có provenance trỏ về Node được sửa và ghi rõ quan hệ `revision_of`.
+- Giới hạn số lần Revision trên mỗi Node/nhánh và toàn phiên tìm kiếm.
+- Phát hiện vòng lặp Revision bằng fingerprint hoặc nội dung chuẩn hóa.
+- Mọi Revised State vẫn phải qua Evaluator và Validator như State thông thường.
+- Nếu Revision thất bại hoặc hết ngân sách, quay lui sang nhánh khác; không lặp vô hạn.
+
+Revision không đồng nghĩa với việc yêu cầu LLM viết lại toàn bộ lịch sử. Chỉ phần Thought/State được chọn mới được sửa, trừ khi bài toán cho phép tái lập toàn bộ State.
+
+### 6.3.3. Recovery — khôi phục nhánh và checkpoint
+
+Recovery cho phép tiếp tục các nhánh đã bị tạm dừng hoặc khôi phục phiên tìm kiếm từ checkpoint.
+
+Các trường hợp sử dụng:
+
+- Beam Search tạm giữ một số nhánh ngoài beam hiện tại để có thể phục hồi khi nhánh ưu tiên thất bại.
+- Một nhánh bị suspend vì giới hạn ngân sách cục bộ nhưng chưa bị xác định là invalid.
+- Phiên chạy bị dừng do timeout hoặc lỗi hạ tầng và cần tiếp tục từ checkpoint.
+- Một nhánh từng bị prune theo heuristic cần được xem xét lại theo chính sách recovery.
+
+Phân loại trạng thái nhánh:
+
+| Trạng thái | Ý nghĩa | Có thể Recovery? |
+|---|---|---|
+| active | Đang nằm trong phạm vi tìm kiếm | Không cần |
+| suspended | Tạm dừng, chưa kết luận thất bại | Có |
+| pruned | Bị loại do chính sách cắt tỉa | Có, nếu cấu hình cho phép |
+| failed | Đã xác định không hợp lệ hoặc không thể tiếp tục | Chỉ khi có Revision/điều kiện mới cho phép |
+| exhausted | Không còn thao tác mở rộng hợp lệ | Chỉ khi có candidates hoặc chính sách mới |
+| solved | Đã được Validator xác nhận hợp lệ | Không cần |
+
+Recovery không được tự động hồi sinh Node có trạng thái invalid đã được Validator xác nhận, trừ khi dữ liệu đầu vào, quy tắc Validator hoặc phiên bản bài toán đã thay đổi. Mọi lần Recovery phải có lý do, nguồn kích hoạt và số lần thực hiện.
+
+### 6.3.4. Chính sách phối hợp ba cơ chế
+
+Thứ tự xử lý mặc định đề xuất:
+
+1. Nếu Validator trả về `valid`, kết thúc nhánh với trạng thái solved.
+2. Nếu Validator trả về `invalid`, đánh dấu nhánh failed; thử Revision nếu còn ngân sách và lỗi có khả năng sửa được.
+3. Nếu Revision tạo State mới, đưa State mới qua vòng Evaluate/Validate bình thường.
+4. Nếu Revision không khả dụng hoặc thất bại, Backtracking sang lựa chọn chưa thử.
+5. Nếu frontier cạn nhưng còn nhánh suspended/pruned đủ điều kiện, Recovery có thể đưa nhánh đó trở lại frontier.
+6. Nếu không còn nhánh khả dụng hoặc hết ngân sách toàn cục, kết thúc và báo rõ lý do.
+
+Đây là policy mặc định, không phải thứ tự bắt buộc cho mọi chiến lược. Search Strategy có thể tùy biến thứ tự ưu tiên nhưng phải giữ nguyên các bất biến về validation, provenance và ngân sách.
+
+## 6.4. Mô hình dữ liệu và trạng thái phục hồi
+
+Node cần bổ sung các trường khái niệm sau:
+
+```python
+Node:
+    id
+    parent_id
+    child_ids
+    state
+    thought
+    depth
+    score
+    validation_status
+    branch_status
+    revision_of
+    revision_count
+    backtrack_count
+    recovery_count
+    prune_reason
+    checkpoint_id
+```
+
+Đây là mô hình khái niệm, không phải API đã chốt. Có thể chuẩn hóa thành dataclass/Pydantic model trong giai đoạn triển khai.
+
+Các loại sự kiện cần ghi trong Search History:
+
+- `node_generated`
+- `node_evaluated`
+- `validation_completed`
+- `branch_failed`
+- `backtrack_started` / `backtrack_completed`
+- `revision_requested` / `revision_created` / `revision_failed`
+- `branch_suspended` / `branch_pruned`
+- `branch_recovered`
+- `checkpoint_saved` / `checkpoint_loaded`
+
+Mỗi sự kiện nên chứa timestamp, search_id, node_id, parent_id nếu có, reason, strategy và ngân sách còn lại. Không ghi API key hoặc dữ liệu bí mật vào history.
+
+## 6.5. Tích hợp với từng Search Strategy
+
+| Strategy | Backtracking | Revision | Recovery |
+|---|---|---|---|
+| DFS | Cơ chế tự nhiên: pop stack về tổ tiên gần nhất còn nhánh chưa thử | Tạo Child/Node thay thế, sau đó tiếp tục DFS | Đẩy nhánh đã suspend trở lại stack theo policy |
+| BFS | Chuyển sang Node khác trong frontier; có thể truy về tổ tiên để tìm lựa chọn chưa thử | Thêm Node phiên bản mới vào tầng phù hợp | Đưa nhánh được khôi phục vào frontier theo depth/order |
+| Beam Search | Chuyển sang nhánh cạnh tranh còn được giữ hoặc tìm alternative tại điểm phân nhánh | Candidate sửa đổi phải được chấm điểm và cạnh tranh beam như Node mới | Cần lưu trữ ngoài beam (archive) nếu muốn khôi phục nhánh đã bị prune |
+| Best-First | Lấy Node khả dụng tiếp theo từ priority queue; không nhất thiết đi ngược đường đi | Đưa Node sửa đổi vào priority queue với score mới | Nạp nhánh phục hồi vào priority queue sau khi đánh giá lại nếu cần |
+
+**Lưu ý:** Với BFS và Best-First Search, chuyển sang Node khác không nhất thiết là backtracking theo nghĩa DFS. Framework nên phân biệt `frontier selection` với `ancestor backtracking` trong log và API.
+
+## 6.6. Checkpoint và tiếp tục phiên tìm kiếm
+
+Checkpoint cần lưu đủ dữ liệu để khôi phục trạng thái logic của phiên tìm kiếm:
+
+- Problem và cấu hình tìm kiếm đã chuẩn hóa.
+- Toàn bộ Node cần thiết để tái lập cây, gồm Parent/Child và trạng thái nhánh.
+- Frontier, stack hoặc priority queue theo strategy.
+- Archive của các nhánh suspended/pruned nếu Recovery được bật.
+- Bộ đếm ngân sách: LLM calls, token nếu có, số Node, Revision và Recovery.
+- Search History cursor hoặc danh sách event đã ghi.
+- Phiên bản schema, strategy và adapter cần thiết để kiểm tra tương thích.
+
+Nguyên tắc:
+
+- Checkpoint phải có version/schema version.
+- Ghi checkpoint theo cách an toàn: ghi bản mới hoàn chỉnh rồi mới công bố checkpoint đó là hợp lệ.
+- Không ghi đè checkpoint tốt cuối cùng trước khi checkpoint mới được xác minh.
+- Khi resume, kiểm tra tính tương thích của cấu hình, schema và adapter.
+- Không mặc định có thể tái hiện kết quả LLM giống hệt; lưu output đã nhận để bảo toàn lịch sử.
+- Nếu không thể khôi phục chính xác frontier, phải dừng với lỗi rõ ràng thay vì âm thầm bắt đầu một phiên mới.
+
+## 6.7. Giới hạn chống lặp và chống bùng nổ chi phí
+
+Cần có các giới hạn riêng:
+
+- `max_backtracks`: số lần quay lui tối đa.
+- `max_revisions_per_node`: số lần sửa trên mỗi Node.
+- `max_revisions_total`: tổng số lần sửa trong phiên.
+- `max_recoveries`: số lần khôi phục tối đa.
+- `max_archived_nodes`: số Node tối đa được giữ ngoài frontier.
+- `max_checkpoint_count`: số checkpoint được giữ theo policy.
+- `max_llm_calls`, `max_tokens`, `timeout_seconds`: ngân sách toàn cục.
+
+Deduplication cần xét cả State được tạo bởi Revision và Recovery, không chỉ chuỗi Thought nguyên văn. Fingerprint phải dựa trên biểu diễn State được chuẩn hóa theo bài toán; framework tổng quát nên cho phép cung cấp hàm fingerprint riêng. Không được tự ý gộp hai State chỉ vì văn bản gần giống nhau nếu việc đó có thể làm thay đổi ngữ nghĩa.
+
 ## 7. Thiết kế DSPy
 
 DSPy chịu trách nhiệm định nghĩa các tác vụ ngôn ngữ dưới dạng Signature và Module.
@@ -223,7 +410,7 @@ Các Signature dự kiến:
 |---|---|---|
 | GenerateThoughts | Problem, State, constraints | Thought candidates |
 | EvaluateState | Problem, State, evaluation criteria | Score, rationale, status |
-| RefineThoughts (tùy chọn) | Problem, State, feedback | Revised candidates |
+| ReviseThoughts | Problem, State, target Thought, feedback, constraints, revision history | Revised candidates, change rationale |
 
 Nguyên tắc triển khai:
 
@@ -233,6 +420,8 @@ Nguyên tắc triển khai:
 - Cấu hình LM, temperature và giới hạn output ở lớp cấu hình.
 - Không đặt API key trong mã nguồn hoặc tài liệu.
 - Có thể dùng DSPy optimizer ở giai đoạn sau, khi đã có tập dữ liệu và metric đánh giá đáng tin cậy.
+- Revision Module chỉ đề xuất thay đổi; không tự sửa Node hiện hữu và không bỏ qua Validator.
+- Lưu prompt/input/output của Revision theo chính sách bảo mật và quan sát để truy vết nguyên nhân sửa đổi.
 
 ## 8. Cấu trúc package dự kiến
 
@@ -251,6 +440,7 @@ src/app/libs/tree_of_thoughts/
 │   ├── generator.py
 │   ├── evaluator.py
 │   ├── validator.py
+│   ├── reviser.py
 │   └── strategy.py
 ├── dspy/
 │   ├── signatures.py
@@ -261,6 +451,11 @@ src/app/libs/tree_of_thoughts/
 │   ├── dfs.py
 │   ├── beam_search.py
 │   └── best_first.py
+├── recovery/
+│   ├── backtracking.py
+│   ├── revision.py
+│   ├── archive.py
+│   └── checkpoint.py
 ├── observability/
 │   ├── history.py
 │   └── metrics.py
@@ -284,11 +479,17 @@ SearchConfig(
     max_depth=5,
     max_nodes=100,
     max_llm_calls=300,
+    max_backtracks=50,
+    max_revisions_per_node=2,
+    max_revisions_total=20,
+    max_recoveries=10,
+    max_archived_nodes=200,
+    checkpoint_enabled=True,
     timeout_seconds=120,
 )
 ```
 
-Các giá trị trên chỉ là ví dụ để minh họa cấu hình, không phải benchmark hoặc mặc định đã được kiểm chứng.
+Các giá trị trên chỉ là ví dụ để minh họa cấu hình, không phải benchmark hoặc mặc định đã được kiểm chứng. Cấu hình thực tế cần cho phép tắt riêng Backtracking, Revision hoặc Recovery; checkpoint và archive có thể cần lưu trữ bền vững khi chạy dài.
 
 Framework cần kiểm tra cấu hình trước khi chạy, đồng thời ghi nhận lý do kết thúc khi bất kỳ giới hạn nào được kích hoạt.
 
@@ -305,6 +506,12 @@ Framework cần kiểm tra cấu hình trước khi chạy, đồng thời ghi n
 - Best-First Search chọn Node theo heuristic.
 - Validator phân biệt valid, invalid và inconclusive.
 - Điều kiện dừng và ngân sách được thực thi chính xác.
+- Backtracking quay về đúng điểm phân nhánh gần nhất còn lựa chọn chưa thử.
+- Revision tạo Node/State mới, giữ nguyên Node nguồn và ghi provenance.
+- Revision không vượt giới hạn mỗi Node/toàn phiên và không lặp vô hạn.
+- Recovery chỉ đưa nhánh đủ điều kiện trở lại frontier; nhánh invalid không được hồi sinh tùy tiện.
+- Checkpoint/resume bảo toàn cây, frontier/stack/priority queue, archive và bộ đếm ngân sách.
+- Lịch sử ghi đủ sự kiện Backtracking, Revision, Recovery và checkpoint.
 
 ### 10.2. Integration tests
 
@@ -313,6 +520,8 @@ Framework cần kiểm tra cấu hình trước khi chạy, đồng thời ghi n
 - Search Engine hoạt động với mock Generator/Evaluator mà không cần API key.
 - Có thể thay DSPy adapter bằng adapter giả lập mà không thay đổi Search Engine.
 - Lỗi từ LLM được xử lý và ghi nhận, không làm sai lệch trạng thái cây.
+- Revision adapter trả về candidates đúng schema và được Search Engine đánh giá/kiểm chứng lại.
+- Có thể lưu và resume checkpoint bằng mock components, không cần API key.
 
 ### 10.3. KPI nghiệm thu
 
@@ -322,7 +531,10 @@ Framework cần kiểm tra cấu hình trước khi chạy, đồng thời ghi n
 | Chiến lược | BFS và Beam Search vượt qua bộ unit test | Kết quả pytest |
 | Tính đúng đắn | Validator được gọi trước khi công nhận lời giải | Unit/integration tests |
 | Truy vết | Mỗi Node có thể truy ngược Parent và lịch sử | Tree/history tests |
-| Ngân sách | Giới hạn Node, LLM calls và timeout được thực thi | Budget tests |
+| Ngân sách | Giới hạn Node, LLM calls, Revision, Recovery và timeout được thực thi | Budget tests |
+| Quay lui | Quay về đúng điểm phân nhánh và thử lựa chọn chưa khám phá | Backtracking tests |
+| Revision | Tạo phiên bản mới, giữ provenance và không ghi đè State cũ | Revision tests |
+| Recovery | Khôi phục nhánh/checkpoint đúng trạng thái và không hồi sinh kết quả invalid | Recovery tests |
 
 ## 11. Lộ trình triển khai
 
@@ -349,6 +561,8 @@ Framework cần kiểm tra cấu hình trước khi chạy, đồng thời ghi n
 - Bổ sung DFS và Best-First Search.
 - Bổ sung history, metrics và ngân sách.
 - Thêm deduplication policy và kiểm thử hiệu năng.
+- Bổ sung Backtracking, Revision, branch archive và Recovery.
+- Bổ sung checkpoint/resume có version và kiểm tra tương thích.
 - Đánh giá chất lượng trên các bài toán mẫu độc lập.
 
 **Điều kiện hoàn thành:** Có thể so sánh các chiến lược trên cùng một tập bài toán và cùng giới hạn ngân sách.
@@ -361,6 +575,11 @@ Framework cần kiểm tra cấu hình trước khi chạy, đồng thời ghi n
 4. BFS vét cạn và Beam Search có cắt tỉa phải là hai chế độ phân biệt.
 5. Mọi giới hạn tìm kiếm phải quan sát và kiểm thử được.
 6. Framework không phụ thuộc vào một bài toán hoặc một nhà cung cấp LLM cụ thể.
+7. Backtracking, Revision và Recovery là ba cơ chế độc lập, có API, trạng thái và sự kiện riêng.
+8. Revision tạo Node/State mới; không sửa đổi lịch sử hoặc ghi đè State nguồn.
+9. Pruned/suspended không đồng nghĩa với deleted; khả năng Recovery phụ thuộc policy và trạng thái validation.
+10. Checkpoint phải bảo toàn trạng thái logic của Search Strategy và ngân sách; không âm thầm khởi động lại khi resume thất bại.
+11. Mọi cơ chế phục hồi đều chịu giới hạn ngân sách toàn cục và giới hạn riêng.
 
 ## 13. Tài liệu tham khảo
 
