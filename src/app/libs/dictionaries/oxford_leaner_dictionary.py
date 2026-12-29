@@ -61,13 +61,14 @@ class OxfordLearnerDictionary:
     def phonetics_br(self) -> tuple[str, ...]:
         """Return headword-level BrE IPA variants, excluding inflection forms.
 
-        Oxford places pronunciation transcriptions for inflected forms (for
-        example, absorbs/absorbed/absorbing) in a separate section from the
-        headword pronunciation. Restrict extraction to the webtop so those
-        forms are not misreported as pronunciation variants of the lemma.
+        Oxford places the headword pronunciation directly inside the webtop's
+        phonetics span. Verb-form pronunciations also occur inside the webtop,
+        but are nested in the separate Verb Forms table. Requiring the direct
+        child phonetics span excludes those inflected forms.
         """
         results = self.soup.select(
-            "div.top-container div.webtop div.phons_br span.phon"
+            "div.top-container div.webtop > span.phonetics "
+            "> div.phons_br > span.phon"
         )
         variants = (item.get_text(strip=True) for item in results)
         return tuple(dict.fromkeys(variant for variant in variants if variant))
