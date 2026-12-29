@@ -1,6 +1,22 @@
 import re
 
-from app.libs.phonetic_mapping.matrix import CellStatistics, MatrixStatistics, render_matrix_html
+from app.libs.phonetic_mapping.matrix import (
+    CellStatistics,
+    MatrixCell,
+    MatrixDefinition,
+    MatrixStatistics,
+    render_matrix_html,
+)
+
+
+def make_matrix() -> MatrixDefinition:
+    cells = [
+        MatrixCell(f"g{index}", f"p{index}", "P" if index < 45 else "U")
+        for index in range(51)
+    ] + [None, None, None]
+    return MatrixDefinition(tuple(
+        tuple(cells[start:start + 9]) for start in range(0, 54, 9)
+    ))
 
 
 def make_statistics() -> MatrixStatistics:
@@ -30,14 +46,14 @@ def make_statistics() -> MatrixStatistics:
 
 
 def test_renderer_outputs_six_rows_and_nine_columns() -> None:
-    html = render_matrix_html(make_statistics())
+    html = render_matrix_html(make_statistics(), make_matrix())
     assert html.count("<tr>") == 6
     assert len(re.findall(r'<th scope="col">', html)) == 9
     assert html.count("<td ") == 54
 
 
 def test_renderer_escapes_untrusted_grapheme_and_title() -> None:
-    html = render_matrix_html(make_statistics(), title="<img src=x onerror=alert(1)>")
+    html = render_matrix_html(make_statistics(), make_matrix(), title="<img src=x onerror=alert(1)>")
     assert "<script>" not in html
     assert "<img src=x" not in html
     assert "&lt;script&gt;" in html
@@ -61,4 +77,4 @@ def test_renderer_rejects_duplicate_coordinates() -> None:
     import pytest
 
     with pytest.raises(ValueError, match="duplicate"):
-        render_matrix_html(duplicate)
+        render_matrix_html(duplicate, make_matrix())
