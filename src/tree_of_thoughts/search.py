@@ -62,7 +62,9 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
         Điểm của Evaluator chỉ quyết định thử trước hay sau; Validator mới quyết định đúng.
         """
         # Tạo ô gốc – giống vị trí bắt đầu trong mê cung.
+        # evaluation: điểm gợi ý và lý do chấm cho tình trạng bắt đầu.
         evaluation = self.evaluator.evaluate(initial_state, problem)
+        # root: nút gốc của cây, đại diện cho đề bài chưa làm bước nào.
         root = SearchNode(
             node_id="n0",
             state=initial_state,
@@ -72,21 +74,30 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
             score=evaluation.score,
             rationale=evaluation.rationale,
         )
+        # nodes: từ điển tra mã nút -> dữ liệu nút, để tìm lại nút thật nhanh.
         nodes: dict[str, SearchNode[StateT]] = {root.node_id: root}
         # Nhớ các tình trạng đã gặp để không đi vòng quanh cùng một chỗ.
+        # seen: tập các trạng thái đã gặp; tránh tạo lại một trạng thái cũ.
         seen = {self.state_key(initial_state)}
+        # stack: chồng mã nút đang chờ thử; phần tử cuối sẽ được lấy ra trước.
         stack = [root.node_id]
+        # expanded: số nút đã mở để tìm các bước đi tiếp theo.
         expanded = 0
+        # generated: tổng số nút đã tạo, tính cả nút gốc.
         generated = 1
+        # solution: nút lời giải đầu tiên được Validator xác nhận; None nếu chưa có.
         solution: SearchNode[StateT] | None = None
+        # budget_exhausted: đánh dấu đã chạm giới hạn số nút cho phép.
         budget_exhausted = False
 
         # Chừng nào còn ô trong Stack, ta vẫn còn đường để thử.
         while stack:
+            # node: nút vừa lấy khỏi chồng để xử lý ở lượt hiện tại.
             node = nodes[stack.pop()]
 
             # Nếu đã đến bước cuối, nhờ Validator kiểm tra đáp án.
             if self.is_terminal(node.state):
+                # validation: kết quả kiểm tra chính xác của trọng tài.
                 validation = self.validator.validate(node.state, problem)
                 if validation.valid:
                     node.status = NodeStatus.SOLUTION
@@ -105,16 +116,21 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
                 continue
 
             # Xin Generator liệt kê những bước có thể đi từ ô hiện tại.
+            # candidates: mọi nước đi mà Generator đề xuất từ nút hiện tại.
             candidates = list(self.generator.generate(node.state, problem))
+            # ranked: danh sách nút con kèm điểm và thứ tự sinh để sắp xếp.
             ranked: list[tuple[float, int, SearchNode[StateT]]] = []
             for index, candidate in enumerate(candidates):
+                # key: chuỗi nhận diện trạng thái của lựa chọn này.
                 key = self.state_key(candidate.state)
                 if key in seen:
                     continue
                 seen.add(key)
 
                 # Chấm điểm từng lựa chọn, nhưng chưa coi nó là đáp án đúng.
+                # child_eval: điểm gợi ý của nút con, không phải kết quả đúng/sai.
                 child_eval = self.evaluator.evaluate(candidate.state, problem)
+                # child: nút con được tạo ra sau khi thực hiện candidate.
                 child = SearchNode(
                     node_id=f"n{generated}",
                     state=candidate.state,
@@ -144,6 +160,7 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
             stack.extend(child.node_id for _, _, child in ranked)
 
         # Nói rõ vì sao cuộc tìm kiếm kết thúc để người dùng không hiểu nhầm.
+        # reason: mã giải thích vì sao vòng tìm kiếm phải dừng.
         reason = "solution_found" if solution else (
             "max_nodes" if budget_exhausted else "frontier_exhausted"
         )
