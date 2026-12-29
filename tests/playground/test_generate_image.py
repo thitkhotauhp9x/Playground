@@ -7,25 +7,27 @@ import pytest
 from app.libs.playground.executors.generate_image import generate_image
 
 
-def test_generate_image_writes_decoded_bytes(
+def test_generate_image_uses_local_pipeline_and_saves_image(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import app.libs.playground.executors.generate_image as module
+    from PIL import Image
 
-    client = Mock()
-    client.images.generate.return_value = SimpleNamespace(
-        data=[SimpleNamespace(b64_json="aGVsbG8=")]
-    )
-    monkeypatch.setattr(module, "OpenAI", Mock(return_value=client))
+    image = Image.new("RGB", (16, 16), color="red")
+    pipeline = Mock(return_value=SimpleNamespace(images=[image]))
+    monkeypatch.setattr(module, "load_pipeline", Mock(return_value=(pipeline, "cpu")))
     output = tmp_path / "nested" / "picture.png"
+
     assert generate_image(" a red panda ", output) == output
-    assert output.read_bytes() == b"hello"
-    client.images.generate.assert_called_once_with(
-        model="gpt-image-2.5-flare",
+    with Image.open(output) as saved:
+        assert saved.format == "PNG"
+        assert saved.size == (16, 16)
+    pipeline.assert_called_once_with(
         prompt="a red panda",
-        n=1,
-        size="1024x1024",
-        output_format="png",
+        width=512,
+        height=512,
+        num_inference_steps=4,
+        guidance_scale=0.0,
     )
 
 
@@ -43,22 +45,22 @@ def test_existing_output_is_preserved(tmp_path: Path) -> None:
     assert output.read_bytes() == b"keep"
 
 
-def test_rejects_invalid_size_and_format(tmp_path: Path) -> None:
+def test_rejects_invalid_size_format_and_steps(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="size"):
         generate_image("a cat", tmp_path / "out.png", size="10x10")
     with pytest.raises(ValueError, match="format"):
         generate_image("a cat", tmp_path / "out.png", image_format="svg")
+    with pytest.raises(ValueError, match="steps"):
+        generate_image("a cat", tmp_path / "out.png", steps=8)
 
 
-def test_missing_payload_is_reported(
+def test_missing_pipeline_image_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import app.libs.playground.executors.generate_image as module
 
-    client = Mock()
-    client.images.generate.return_value = SimpleNamespace(
-        data=[SimpleNamespace(b64_json=None)]
+    monkeypatch.setattr(
+        module, "load_pipeline", Mock(return_value=(Mock(return_value=SimpleNamespace(images=[])), "cpu"))
     )
-    monkeypatch.setattr(module, "OpenAI", Mock(return_value=client))
-    with pytest.raises(RuntimeError, match="no image data"):
+    with pytest.raises(RuntimeError, match="no image"):
         generate_image("a cat", tmp_path / "out.png")
