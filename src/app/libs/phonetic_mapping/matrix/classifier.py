@@ -1,6 +1,8 @@
 """Classify aligned observations against an explicitly defined 6 × 9 matrix."""
 from __future__ import annotations
 
+from typing import Literal
+
 from .models import (
     ClassificationResult,
     ClassifiedObservation,
@@ -19,7 +21,7 @@ def classify_observations(
     No fallback, fuzzy match, or inference is applied. Unmatched observations
     remain visible in the result with a reason.
     """
-    lookup: dict[tuple[str, str], tuple[int, int, str]] = {}
+    lookup: dict[tuple[str, str], tuple[int, int, Literal["P", "U"]]] = {}
     for row_index, row in enumerate(matrix.cells):
         for column_index, cell in enumerate(row):
             if cell is not None:
