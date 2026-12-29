@@ -1,3 +1,5 @@
+"""Bộ phận hỏi DSPy/LLM xem nhánh nào có vẻ đáng thử trước."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -7,9 +9,14 @@ from tree_of_thoughts.models import Evaluation
 
 
 class DSPyStateEvaluator:
-    """DSPy heuristic adapter. It cannot validate mathematical correctness."""
+    """Dùng AI làm người gợi ý thứ tự, không dùng AI làm trọng tài toán học."""
 
     def __init__(self, predictor: Any | None = None) -> None:
+        """Nhận bộ dự đoán có sẵn hoặc tự tạo một bộ dự đoán DSPy.
+
+        Trong kiểm thử, ta truyền một predictor giả để không cần Internet/API.
+        Khi chạy thật, DSPy sẽ gửi nội dung đến mô hình ngôn ngữ đã cấu hình.
+        """
         if predictor is None:
             try:
                 import dspy
@@ -17,7 +24,7 @@ class DSPyStateEvaluator:
                 raise RuntimeError("DSPy is required for this evaluator") from error
 
             class EvaluateGame24State(dspy.Signature):
-                """Rate how promising a partial state is for reaching the target."""
+                """Dặn AI chấm mức độ hứa hẹn của một tình trạng 24 Game."""
 
                 target: str = dspy.InputField()
                 remaining_values: str = dspy.InputField()
@@ -30,6 +37,11 @@ class DSPyStateEvaluator:
         self.predictor = predictor
 
     def evaluate(self, state: Game24State, problem: Game24Problem) -> Evaluation:
+        """Gửi tình trạng cho AI, nhận điểm gợi ý và giới hạn điểm trong khoảng 0–1.
+
+        Điểm 1 không có nghĩa là đã tìm ra đáp án. Nó chỉ có nghĩa AI muốn
+        thử nhánh này sớm hơn. Validator vẫn phải tự kiểm tra kết quả cuối cùng.
+        """
         prediction = self.predictor(
             target=str(problem.target),
             remaining_values=state.display(),

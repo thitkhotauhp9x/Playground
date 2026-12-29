@@ -1,3 +1,5 @@
+"""Các bài kiểm tra để chắc chắn trò chơi không đưa ra đáp án sai."""
+
 from fractions import Fraction
 from types import SimpleNamespace
 
@@ -25,6 +27,7 @@ from examples.game24.solver import solution_text, solve_game24
     ],
 )
 def test_solver_returns_only_valid_solutions(numbers):
+    """Thử nhiều bộ số; nếu solver đưa lời giải thì trọng tài phải xác nhận được."""
     _, result = solve_game24(numbers)
     if result.solution is not None:
         validation = Game24Validator().validate(result.solution.state, Game24Problem(numbers))
@@ -33,6 +36,7 @@ def test_solver_returns_only_valid_solutions(numbers):
 
 
 def test_known_fractional_solution_is_found():
+    """Kiểm tra bộ 3, 3, 8, 8 có tìm được lời giải cần dùng phân số hay không."""
     _, result = solve_game24((3, 3, 8, 8))
     assert result.solved
     assert result.solution is not None
@@ -41,6 +45,7 @@ def test_known_fractional_solution_is_found():
 
 
 def test_validator_rejects_wrong_number_multiplicity():
+    """Trọng tài phải từ chối phép tính dùng thừa số 8 và bỏ quên một số 3."""
     problem = Game24Problem((3, 3, 8, 8))
     expression = Expression.combine(
         "*",
@@ -53,6 +58,7 @@ def test_validator_rejects_wrong_number_multiplicity():
 
 
 def test_validator_rejects_wrong_target():
+    """Trọng tài phải từ chối biểu thức dùng đủ số nhưng kết quả không phải 24."""
     problem = Game24Problem((3, 3, 8, 8))
     expression = Expression.combine(
         "+",
@@ -69,23 +75,27 @@ def test_validator_rejects_wrong_target():
 
 
 def test_problem_requires_four_numbers():
+    """Đề bài phải có đúng bốn số; thiếu số thì cần báo lỗi."""
     with pytest.raises(ValueError, match="exactly four"):
         Game24Problem((1, 2, 3))  # type: ignore[arg-type]
 
 
 def test_initial_state_preserves_all_input_numbers():
+    """Bốn số lúc bắt đầu phải còn nguyên vẹn, chưa bị mất hay bị tính gộp."""
     state = initial_state(Game24Problem((3, 3, 8, 8)))
     assert len(state.expressions) == 4
     assert sorted(item.evaluate() for item in state.expressions) == [3, 3, 8, 8]
 
 
 def test_unsolvable_input_exhausts_frontier_without_false_positive():
+    """Với bộ số không giải được, solver phải báo hết đường thử chứ không bịa đáp án."""
     _, result = solve_game24((1, 1, 1, 1))
     assert not result.solved
     assert result.stop_reason == "frontier_exhausted"
 
 
 def test_dspy_adapter_clamps_heuristic_score_without_validating_solution():
+    """AI chấm 1.7 thì adapter phải chặn về 1.0; điểm cao không phải đáp án đúng."""
     evaluator = DSPyStateEvaluator(
         predictor=lambda **_: SimpleNamespace(score=1.7, rationale="Promising branch")
     )

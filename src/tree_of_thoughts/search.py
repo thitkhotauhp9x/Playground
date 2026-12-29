@@ -1,3 +1,9 @@
+"""Chiến lược tìm kiếm cho cây suy nghĩ (Tree of Thoughts).
+
+DFS giống như đi trong mê cung: chọn một lối, đi sâu hết mức có thể,
+nếu lối đó không đúng thì quay lại thử lối khác.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -17,7 +23,7 @@ StateT = TypeVar("StateT")
 
 
 class DepthFirstSearch(Generic[ProblemT, StateT]):
-    """Iterative DFS; evaluator orders siblings, validator decides correctness."""
+    """Tìm kiếm theo chiều sâu: đi sâu một nhánh rồi mới thử nhánh bên cạnh."""
 
     def __init__(
         self,
@@ -30,6 +36,12 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
         max_nodes: int = 100_000,
         max_depth: int = 20,
     ) -> None:
+        """Lắp các bộ phận của cuộc tìm kiếm và đặt giới hạn an toàn.
+
+        generator tạo bước đi, evaluator xếp thứ tự, validator kiểm tra đáp án.
+        is_terminal báo đã đến bước cuối chưa; state_key tạo tên để nhận ra
+        những tình trạng giống nhau. Hai giới hạn giúp tránh tìm mãi không dừng.
+        """
         if max_nodes < 1:
             raise ValueError("max_nodes must be at least 1")
         if max_depth < 0:
@@ -43,6 +55,13 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
         self.max_depth = max_depth
 
     def solve(self, problem: ProblemT, initial_state: StateT) -> SearchResult[StateT]:
+        """Bắt đầu từ đề bài, lần lượt thử các nhánh và trả về báo cáo kết quả.
+
+        Stack là chồng đĩa: ta luôn lấy chiếc được đặt lên trên cùng ra trước.
+        Vì vậy, các lựa chọn được xếp điểm rồi đưa vào Stack theo thứ tự ngược.
+        Điểm của Evaluator chỉ quyết định thử trước hay sau; Validator mới quyết định đúng.
+        """
+        # Tạo ô gốc – giống vị trí bắt đầu trong mê cung.
         evaluation = self.evaluator.evaluate(initial_state, problem)
         root = SearchNode(
             node_id="n0",
@@ -54,6 +73,7 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
             rationale=evaluation.rationale,
         )
         nodes: dict[str, SearchNode[StateT]] = {root.node_id: root}
+        # Nhớ các tình trạng đã gặp để không đi vòng quanh cùng một chỗ.
         seen = {self.state_key(initial_state)}
         stack = [root.node_id]
         expanded = 0
@@ -61,8 +81,11 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
         solution: SearchNode[StateT] | None = None
         budget_exhausted = False
 
+        # Chừng nào còn ô trong Stack, ta vẫn còn đường để thử.
         while stack:
             node = nodes[stack.pop()]
+
+            # Nếu đã đến bước cuối, nhờ Validator kiểm tra đáp án.
             if self.is_terminal(node.state):
                 validation = self.validator.validate(node.state, problem)
                 if validation.valid:
@@ -72,6 +95,8 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
                 node.status = NodeStatus.DEAD_END
                 node.rationale = validation.reason or node.rationale
                 continue
+
+            # Không đi sâu hơn giới hạn đã đặt.
             if node.depth >= self.max_depth:
                 node.status = NodeStatus.DEAD_END
                 continue
@@ -79,6 +104,7 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
                 budget_exhausted = True
                 continue
 
+            # Xin Generator liệt kê những bước có thể đi từ ô hiện tại.
             candidates = list(self.generator.generate(node.state, problem))
             ranked: list[tuple[float, int, SearchNode[StateT]]] = []
             for index, candidate in enumerate(candidates):
@@ -86,6 +112,8 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
                 if key in seen:
                     continue
                 seen.add(key)
+
+                # Chấm điểm từng lựa chọn, nhưng chưa coi nó là đáp án đúng.
                 child_eval = self.evaluator.evaluate(candidate.state, problem)
                 child = SearchNode(
                     node_id=f"n{generated}",
@@ -100,6 +128,8 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
                 node.children.append(child.node_id)
                 generated += 1
                 ranked.append((child.score, -index, child))
+
+                # Nếu đã tạo đủ số ô cho phép thì dừng tạo thêm để bảo vệ tài nguyên.
                 if generated >= self.max_nodes:
                     if index < len(candidates) - 1:
                         budget_exhausted = True
@@ -107,10 +137,13 @@ class DepthFirstSearch(Generic[ProblemT, StateT]):
 
             node.status = NodeStatus.EXPANDED if ranked else NodeStatus.DEAD_END
             expanded += 1
-            # Stack is LIFO: push low scores first, so the highest score is popped first.
+
+            # Stack lấy phần tử cuối trước: xếp điểm thấp lên trước,
+            # điểm cao lên sau để nhánh có điểm cao được thử trước.
             ranked.sort(key=lambda item: (item[0], item[1]))
             stack.extend(child.node_id for _, _, child in ranked)
 
+        # Nói rõ vì sao cuộc tìm kiếm kết thúc để người dùng không hiểu nhầm.
         reason = "solution_found" if solution else (
             "max_nodes" if budget_exhausted else "frontier_exhausted"
         )
