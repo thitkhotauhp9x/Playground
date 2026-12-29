@@ -30,7 +30,19 @@ def aggregate_matrix(
 
     by_cell = defaultdict(list)
     for item in classification.classified:
-        by_cell[(item.row, item.column)].append(item.observation)
+        if not (0 <= item.row < 6 and 0 <= item.column < 9):
+            raise ValueError("Classified observation has an out-of-range matrix coordinate")
+        cell = matrix.cells[item.row][item.column]
+        if cell is None:
+            raise ValueError("Classified observation points to an undefined matrix cell")
+        observation = item.observation
+        if (
+            cell.grapheme.casefold() != observation.grapheme.casefold()
+            or cell.phoneme != observation.phoneme
+            or cell.tier != item.tier
+        ):
+            raise ValueError("Classified observation does not match its matrix cell")
+        by_cell[(item.row, item.column)].append(observation)
 
     total_occurrences = len(classification.classified)
     all_words = {item.observation.word.casefold() for item in classification.classified}
