@@ -109,12 +109,17 @@ jobs:
       - name: Generate image
         run: |
           mkdir -p output/images
-          python -m app.libs.playground.executors.generate_image \
-            "$IMAGE_PROMPT" \
-            --output "output/images/generated-image.$IMAGE_FORMAT" \
-            --size "$IMAGE_SIZE" \
-            --format "$IMAGE_FORMAT" \
+          args=(
+            "$IMAGE_PROMPT"
+            --output "output/images/generated-image.$IMAGE_FORMAT"
+            --size "$IMAGE_SIZE"
+            --format "$IMAGE_FORMAT"
             --steps "$IMAGE_STEPS"
+          )
+          if [[ -n "$IMAGE_SEED" ]]; then
+            args+=(--seed "$IMAGE_SEED")
+          fi
+          python -m app.libs.playground.executors.generate_image "${args[@]}"
         env:
           PYTHONPATH: src
       - name: Upload generated image
