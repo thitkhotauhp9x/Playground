@@ -25,6 +25,7 @@ def test_process_word_maps_successfully(monkeypatch) -> None:
     assert result.mapping == "c → k; a → æ; t → t"
     assert result.phonetic_alignment == (("c", "k"), ("a", "æ"), ("t", "t"))
     assert result.phonetic_variants == ("kæt",)
+    assert result.phonetic_variant_alignments == ((("c", "k"), ("a", "æ"), ("t", "t")),)
     assert result.error is None
 
 
@@ -57,3 +58,30 @@ def test_process_word_handles_missing_pronunciation(monkeypatch) -> None:
     assert result.phonetic == "Not found"
     assert result.mapping == "Mapping unavailable: British phonetic not found"
     assert result.error is None
+
+
+
+def test_process_word_aligns_each_distinct_pronunciation_variant(monkeypatch) -> None:
+    class FakeOxfordDictionary:
+        def __init__(self, word: str, timeout: int) -> None:
+            pass
+
+        def phonetics_br(self) -> tuple[str, ...]:
+            return ("bʊk", "buːk", "bʊk")
+
+    def fake_map(word: str, phonetic: str):
+        if phonetic == "bʊk":
+            return [("b", "b"), ("oo", "ʊ"), ("k", "k")]
+        return [("b", "b"), ("oo", "uː"), ("k", "k")]
+
+    monkeypatch.setattr(processor, "OxfordLearnerDictionary", FakeOxfordDictionary)
+    monkeypatch.setattr(processor, "map_phonetic", fake_map)
+
+    result = processor.process_word((5, "book"))
+
+    assert result.phonetic_variants == ("bʊk", "buːk")
+    assert result.phonetic_alignment == (("b", "b"), ("oo", "ʊ"), ("k", "k"))
+    assert result.phonetic_variant_alignments == (
+        (("b", "b"), ("oo", "ʊ"), ("k", "k")),
+        (("b", "b"), ("oo", "uː"), ("k", "k")),
+    )
