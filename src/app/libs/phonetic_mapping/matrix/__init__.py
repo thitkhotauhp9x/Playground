@@ -2,6 +2,7 @@
 from .aggregator import aggregate_matrix
 from .classifier import classify_observations
 from .extractor import extract_observations
+from .pipeline import MatrixPipelineResult, build_matrix_statistics
 from .models import (
     CellStatistics,
     ClassificationResult,
@@ -28,10 +29,12 @@ __all__ = [
     "MatrixCell",
     "MatrixDefinition",
     "MatrixObservation",
+    "MatrixPipelineResult",
     "MatrixStatistics",
     "PhonemeStatistics",
     "UnclassifiedObservation",
     "aggregate_matrix",
+    "build_matrix_statistics",
     "classify_observations",
     "extract_observations",
     "render_matrix_html",
