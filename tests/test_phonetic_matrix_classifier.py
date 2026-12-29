@@ -66,6 +66,7 @@ def test_classifier_handles_split_digraph_context() -> None:
         word="name", ipa="/neɪm/", grapheme="a", phoneme="eɪ",
         grapheme_start=1, grapheme_end=2, ipa_start=1, ipa_end=3,
         occurrence_index=0,
+        has_silent_final_e=True,
     )
     result = classify_observations((item,), MATRIX_DEFINITION)
     assert len(result.classified) == 1
@@ -106,3 +107,16 @@ def test_source_matrix_preserves_group_metadata() -> None:
     assert sum("rare6" in cell.groups for cell in defined) == 6
     assert sum("supp5" in cell.groups for cell in defined) == 5
     assert sum("single6" in cell.groups for cell in defined) == 6
+
+
+
+def test_pronounced_final_e_does_not_trigger_split_digraph() -> None:
+    item = MatrixObservation(
+        word="cafe", ipa="/ˈkæfeɪ/", grapheme="a", phoneme="æ",
+        grapheme_start=1, grapheme_end=2, ipa_start=1, ipa_end=2,
+        occurrence_index=0, has_silent_final_e=False,
+    )
+    result = classify_observations((item,), MATRIX_DEFINITION)
+    assert len(result.classified) == 1
+    assert (result.classified[0].row, result.classified[0].column) == (5, 0)
+    assert result.classified[0].tier == "P"
