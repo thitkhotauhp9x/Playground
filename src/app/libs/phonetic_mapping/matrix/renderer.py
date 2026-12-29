@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from html import escape
 
-from .models import MatrixStatistics
+from .models import MatrixDefinition, MatrixStatistics
 
 
 def render_matrix_html(
     statistics: MatrixStatistics,
+    matrix: MatrixDefinition,
     *,
     title: str = "Phonetic spelling-to-sound matrix",
 ) -> str:
@@ -15,17 +16,33 @@ def render_matrix_html(
     cells = {(cell.row, cell.column): cell for cell in statistics.cells}
     if len(cells) != len(statistics.cells):
         raise ValueError("Statistics contain duplicate matrix coordinates")
+    if len(cells) != 51:
+        raise ValueError("Statistics must contain all 51 defined matrix cells")
     if any(not (0 <= row < 6 and 0 <= column < 9) for row, column in cells):
         raise ValueError("Statistics contain out-of-range matrix coordinates")
+    for row_index, row in enumerate(matrix.cells):
+        for column_index, definition in enumerate(row):
+            statistic = cells.get((row_index, column_index))
+            if definition is None and statistic is not None:
+                raise ValueError("Statistics include an undefined matrix position")
+            if definition is not None and statistic is None:
+                raise ValueError("Statistics are missing a defined matrix cell")
+            if definition is not None and (
+                statistic.grapheme.casefold() != definition.grapheme.casefold()
+                or statistic.phoneme != definition.phoneme
+                or statistic.tier != definition.tier
+            ):
+                raise ValueError("Statistics do not match the matrix cell definition")
 
     rows = []
     for row_index in range(6):
         columns = [f'<th scope="row">{row_index + 1}</th>']
         for column_index in range(9):
-            cell = cells.get((row_index, column_index))
-            if cell is None:
+            definition = matrix.cells[row_index][column_index]
+            if definition is None:
                 columns.append('<td class="invalid" aria-label="Unused matrix position">—</td>')
                 continue
+            cell = cells[(row_index, column_index)]
 
             grapheme = escape(cell.grapheme)
             phoneme = escape(cell.phoneme)
