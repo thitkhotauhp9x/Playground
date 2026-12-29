@@ -93,3 +93,58 @@ def test_seed_is_passed_to_pipeline_as_cpu_generator(
 def test_rejects_invalid_seed(tmp_path: Path, seed: int) -> None:
     with pytest.raises(ValueError, match="Seed"):
         generate_image("a cat", tmp_path / "out.png", seed=seed)
+
+
+def test_reference_image_uses_image_to_image_pipeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.libs.playground.executors.generate_image as module
+    from PIL import Image
+
+    reference = tmp_path / "reference.png"
+    Image.new("RGB", (640, 480), color="blue").save(reference)
+    generated = Image.new("RGB", (512, 512), color="red")
+    pipeline = Mock(return_value=SimpleNamespace(images=[generated]))
+    loader = Mock(return_value=(pipeline, "cpu"))
+    monkeypatch.setattr(module, "load_pipeline", loader)
+    output = tmp_path / "result.png"
+
+    generate_image(
+        "make it cinematic", output, size="512x512",
+        steps=4, reference_image=reference, strength=0.5,
+    )
+
+    loader.assert_called_once_with(
+        module.DEFAULT_MODEL, "auto", image_to_image=True
+    )
+    kwargs = pipeline.call_args.kwargs
+    assert kwargs["prompt"] == "make it cinematic"
+    assert kwargs["strength"] == 0.5
+    assert kwargs["num_inference_steps"] == 4
+    assert kwargs["guidance_scale"] == 0.0
+    assert kwargs["image"].size == (512, 512)
+
+
+def test_rejects_invalid_image_to_image_strength(tmp_path: Path) -> None:
+    from PIL import Image
+
+    reference = tmp_path / "reference.png"
+    Image.new("RGB", (32, 32)).save(reference)
+    with pytest.raises(ValueError, match="strength"):
+        generate_image(
+            "a landscape", tmp_path / "out.png",
+            reference_image=reference, strength=0.0,
+        )
+    with pytest.raises(ValueError, match="steps multiplied"):
+        generate_image(
+            "a landscape", tmp_path / "out.png",
+            steps=1, reference_image=reference, strength=0.5,
+        )
+
+
+def test_rejects_missing_reference_image(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="Reference image"):
+        generate_image(
+            "a landscape", tmp_path / "out.png",
+            reference_image=tmp_path / "missing.png",
+        )
