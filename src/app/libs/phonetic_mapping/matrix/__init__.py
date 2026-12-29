@@ -2,7 +2,6 @@
 from .aggregator import aggregate_matrix
 from .classifier import classify_observations
 from .extractor import extract_observations
-from .renderer import render_matrix_html
 from .models import (
     CellStatistics,
     ClassificationResult,
@@ -15,6 +14,7 @@ from .models import (
     MatrixStatistics,
     UnclassifiedObservation,
 )
+from .renderer import render_matrix_html
 
 __all__ = [
     "CellStatistics",
