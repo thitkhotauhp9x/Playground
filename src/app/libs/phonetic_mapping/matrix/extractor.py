@@ -107,6 +107,16 @@ def extract_observations(
             or covered[-1][1] != end
             or any(left[1] != right[0] for left, right in zip(covered, covered[1:]))
         ):
+            # The letter u in qu belongs to the consonant grapheme "qu", not
+            # to a following vowel-pattern match such as "ui" or "ua".
+            overlaps_qu = any(
+                span[4].casefold() == "qu"
+                and span[0] < end
+                and span[1] > start
+                for span in spans
+            )
+            if overlaps_qu:
+                continue
             issues.append(ExtractionIssue(
                 word, start, end,
                 "Regex match does not align to complete grapheme boundaries",
