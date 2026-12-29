@@ -58,6 +58,7 @@ def _matches_grapheme(observation: MatrixObservation, matrix_grapheme: str) -> b
         first, final = pattern.split("...", maxsplit=1)
         return (
             grapheme == first
+            and observation.has_silent_final_e
             and observation.grapheme_start < len(observation.word) - 1
             and observation.word.casefold().endswith(final)
         )
