@@ -9,7 +9,7 @@ from .models import ExtractionIssue, ExtractionResult, MatrixObservation, Stress
 # Used only to attach stress markers to aligned vowel spans; this is not a syllabifier.
 _VOWEL = re.compile(
     r"iː|ɑː|uː|ɔː|ɜː|eɪ|əʊ|aɪ|ɔɪ|aʊ|ɪə|eə|ʊə|"
-    r"i|ɪ|ʌ|æ|ʊ|u|ɒ|e|ə"
+    r"i|ɪ|ʌ|æ|ʊ|u|ɒ|e|ə|ɔ|a"
 )
 
 
@@ -36,8 +36,10 @@ def _stress_for_span(
     all_nuclei: tuple[int, ...],
 ) -> Stress:
     """Return stress only when a marker targets a nucleus inside this span."""
-    if not any(match.start() < len(phoneme) for match in _VOWEL.finditer(phoneme)):
-        return "unstressed"
+    if not any(_VOWEL.fullmatch(phoneme[start:end]) for start, end in (
+        (match.start(), match.end()) for match in _VOWEL.finditer(phoneme)
+    )):
+        return "unknown"
     applicable = []
     for marker_offset, level in markers:
         next_nucleus = next(
