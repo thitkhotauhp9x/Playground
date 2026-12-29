@@ -6,9 +6,33 @@ import os
 from pathlib import Path
 from typing import Any
 
-SUPPORTED_SIZES = {"512x512", "768x512", "512x768"}
+SUPPORTED_SIZES = {"512x512", "768x512", "512x768", "1024x1024", "1024x768", "768x1024"}
 SUPPORTED_FORMATS = {"png": "PNG", "jpeg": "JPEG", "webp": "WEBP"}
+MODEL_PROFILES = {
+    "sd-turbo": {
+        "model_id": "stabilityai/sd-turbo",
+        "max_steps": 4,
+        "guidance_scale": profile["guidance_scale"],
+        "sizes": {"512x512", "768x512", "512x768"},
+    },
+    "sdxl": {
+        "model_id": "stabilityai/stable-diffusion-xl-base-1.0",
+        "max_steps": 50,
+        "guidance_scale": 7.0,
+        "sizes": {"512x512", "768x512", "512x768", "1024x1024", "1024x768", "768x1024"},
+    },
+}
 DEFAULT_MODEL = "stabilityai/sd-turbo"
+
+
+def resolve_model_profile(model_id: str) -> dict[str, Any]:
+    """Resolve a supported model alias or Hugging Face model ID."""
+    for profile in MODEL_PROFILES.values():
+        if model_id == profile["model_id"]:
+            return profile
+    if model_id in MODEL_PROFILES:
+        return MODEL_PROFILES[model_id]
+    raise ValueError(f"Unsupported model {model_id!r}; choose from {sorted(MODEL_PROFILES)}.")
 
 
 def load_pipeline(
@@ -51,16 +75,17 @@ def generate_image(
     prompt = prompt.strip()
     if not prompt:
         raise ValueError("Prompt must not be empty.")
-    if size not in SUPPORTED_SIZES:
-        raise ValueError(f"Unsupported size {size!r}; choose from {sorted(SUPPORTED_SIZES)}.")
+    profile = resolve_model_profile(model_id)
+    if size not in profile["sizes"]:
+        raise ValueError(f"Unsupported size {size!r} for {model_id!r}; choose from {sorted(profile["sizes"])}.")
     if image_format not in SUPPORTED_FORMATS:
         raise ValueError(
             f"Unsupported format {image_format!r}; choose from {sorted(SUPPORTED_FORMATS)}."
         )
     if not model_id.strip():
         raise ValueError("Model ID must not be empty.")
-    if not 1 <= steps <= 4:
-        raise ValueError("SD-Turbo supports 1 to 4 inference steps in this CLI.")
+    if not 1 <= steps <= profile["max_steps"]:
+        raise ValueError(f"Model {model_id!r} supports 1 to {profile["max_steps"]} inference steps.")
     if seed is not None and not 0 <= seed <= (2**64 - 1):
         raise ValueError("Seed must be between 0 and 2**64 - 1.")
     if reference_image is not None:
@@ -68,7 +93,7 @@ def generate_image(
             raise FileNotFoundError(f"Reference image does not exist: {reference_image}")
         if not 0.0 < strength <= 1.0:
             raise ValueError("Strength must be greater than 0 and at most 1.")
-        if steps * strength < 1.0:
+        if model_id in {"sd-turbo", "stabilityai/sd-turbo"} and steps * strength < 1.0:
             raise ValueError(
                 "For SD-Turbo, inference steps multiplied by strength must be at least 1."
             )
@@ -128,7 +153,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=Path("generated.png"))
     parser.add_argument("--size", choices=sorted(SUPPORTED_SIZES), default="512x512")
     parser.add_argument("--format", dest="image_format", choices=sorted(SUPPORTED_FORMATS), default="png")
-    parser.add_argument("--model", default=os.getenv("IMAGE_MODEL", DEFAULT_MODEL))
+    parser.add_argument("--model", choices=sorted(MODEL_PROFILES), default=os.getenv("IMAGE_MODEL", "sd-turbo"))
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto")
     parser.add_argument("--steps", type=int, default=4)
     parser.add_argument("--seed", type=int, help="Optional random seed")
@@ -137,7 +162,7 @@ def main() -> None:
     args = parser.parse_args()
     saved_path = generate_image(
         args.prompt, args.output, args.size, args.image_format,
-        args.model, args.device, args.steps, args.seed, args.image, args.strength,
+        MODEL_PROFILES[args.model]["model_id"], args.device, args.steps, args.seed, args.image, args.strength,
     )
     print(f"Saved image to {saved_path.resolve()}")
 
