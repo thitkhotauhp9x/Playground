@@ -49,7 +49,7 @@ def test_renderer_outputs_six_rows_and_nine_columns() -> None:
     html = render_matrix_html(make_statistics(), make_matrix())
     assert html.count("<tr>") == 7  # header row plus six matrix rows
     assert len(re.findall(r'<th scope="col">', html)) == 9
-    assert html.count("<td ") == 54
+    assert html.count("<td") == 54
 
 
 def test_renderer_escapes_untrusted_grapheme_and_title() -> None:
