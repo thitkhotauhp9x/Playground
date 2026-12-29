@@ -130,5 +130,12 @@ def extract_observations(
                 stress_markers,
                 all_nuclei,
             ),
+            has_silent_final_e=any(
+                span[0] == len(spelling) - 1
+                and span[1] == len(spelling)
+                and span[4].casefold() == "e"
+                and not span[5]
+                for span in spans
+            ),
         ))
     return ExtractionResult(tuple(observations), tuple(issues))
