@@ -31,7 +31,7 @@ on:
           - jpeg
           - webp
         default: png
-      steps:
+      inference_steps:
         description: "SD-Turbo inference steps (1–4)"
         required: true
         type: choice
@@ -87,8 +87,8 @@ jobs:
       IMAGE_PROMPT: ${{ inputs.prompt }}
       IMAGE_SIZE: ${{ inputs.size }}
       IMAGE_FORMAT: ${{ inputs.image_format }}
-      IMAGE_STEPS: ${{ inputs.steps }}
-      HF_HOME: ${{ runner.temp }}/huggingface
+      IMAGE_STEPS: ${{ inputs.inference_steps }}
+      HF_HOME: ${{ github.workspace }}/.cache/huggingface
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
