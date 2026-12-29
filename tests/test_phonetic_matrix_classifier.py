@@ -10,6 +10,7 @@ from app.libs.phonetic_mapping.matrix import (
 )
 
 
+
 def make_matrix() -> MatrixDefinition:
     defined = [
         MatrixCell(f"g{index}", f"p{index}", "P" if index < 45 else "U")
@@ -20,6 +21,7 @@ def make_matrix() -> MatrixDefinition:
     return MatrixDefinition(rows)
 
 
+
 def make_observation(grapheme: str, phoneme: str) -> MatrixObservation:
     return MatrixObservation(
         word="example", ipa="ɪɡˈzɑːmpəl", grapheme=grapheme, phoneme=phoneme,
@@ -28,14 +30,17 @@ def make_observation(grapheme: str, phoneme: str) -> MatrixObservation:
     )
 
 
+
 def test_matrix_requires_six_rows_and_nine_columns() -> None:
     with pytest.raises(ValueError, match="6 rows"):
         MatrixDefinition(tuple(tuple() for _ in range(5)))
 
 
+
 def test_matrix_requires_exactly_51_defined_cells() -> None:
     with pytest.raises(ValueError, match="51 defined cells"):
         MatrixDefinition(tuple(tuple([None] * 9) for _ in range(6)))
+
 
 
 def test_matrix_rejects_duplicate_grapheme_phoneme_pairs() -> None:
@@ -45,6 +50,7 @@ def test_matrix_rejects_duplicate_grapheme_phoneme_pairs() -> None:
     rows = tuple(tuple(cells[i:i + 9]) for i in range(0, 54, 9))
     with pytest.raises(ValueError, match="duplicate"):
         MatrixDefinition(rows)
+
 
 
 def test_classifier_assigns_exact_pair_and_preserves_tier() -> None:
@@ -57,11 +63,13 @@ def test_classifier_assigns_exact_pair_and_preserves_tier() -> None:
     assert result.unclassified == ()
 
 
+
 def test_classifier_does_not_guess_unconfigured_pairs() -> None:
     result = classify_observations((make_observation("oo", "ʊ"),), make_matrix())
     assert result.classified == ()
     assert len(result.unclassified) == 1
     assert "No exact matrix cell" in result.unclassified[0].reason
+
 
 
 def test_classifier_keeps_repeated_observations_separate() -> None:
