@@ -27,17 +27,12 @@ def _ipa_options(label: str, dialect: Dialect) -> tuple[str, ...]:
     if not matches:
         return ()
 
-    markers = [
-        (match.start(), match.group(1))
-        for match in re.finditer(r"\((GB|US)\)", label)
-    ]
     selected = []
-    for match in matches:
-        following_marker = next(
-            (marker for marker in markers if marker[0] >= match.end()),
-            None,
-        )
-        if following_marker is None or following_marker[1] == dialect:
+    for index, match in enumerate(matches):
+        next_start = matches[index + 1].start() if index + 1 < len(matches) else len(label)
+        suffix = label[match.end():next_start]
+        marker = re.search(r"\((GB|US)\)", suffix)
+        if marker is None or marker.group(1) == dialect:
             selected.append(match)
 
     options: list[str] = []
