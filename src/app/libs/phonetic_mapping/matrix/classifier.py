@@ -27,18 +27,18 @@ def _ipa_options(label: str, dialect: Dialect) -> tuple[str, ...]:
     if not matches:
         return ()
 
-    us_marker = label.find("(US)")
-    gb_marker = label.find("(GB)")
-    if dialect == "GB" and us_marker >= 0:
-        selected = [match for match in matches if match.end() <= us_marker]
-    elif dialect == "US" and us_marker >= 0:
-        selected = [match for match in matches if match.start() > us_marker]
-    elif dialect == "GB" and gb_marker >= 0:
-        selected = [match for match in matches if match.end() <= gb_marker]
-    elif dialect == "US" and gb_marker >= 0:
-        selected = []
-    else:
-        selected = matches
+    markers = [
+        (match.start(), match.group(1))
+        for match in re.finditer(r"\\((GB|US)\\)", label)
+    ]
+    selected = []
+    for match in matches:
+        following_marker = next(
+            (marker for marker in markers if marker[0] >= match.end()),
+            None,
+        )
+        if following_marker is None or following_marker[1] == dialect:
+            selected.append(match)
 
     options: list[str] = []
     for match in selected:
