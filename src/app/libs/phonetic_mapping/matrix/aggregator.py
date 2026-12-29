@@ -1,4 +1,4 @@
-"""Aggregate classified phonetic observations without conflating count units."""
+"""Aggregate classified observations at cell and pronunciation levels."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -8,6 +8,7 @@ from .models import (
     ClassificationResult,
     MatrixDefinition,
     MatrixStatistics,
+    PhonemeStatistics,
 )
 
 
@@ -17,13 +18,10 @@ def aggregate_matrix(
     *,
     example_limit: int = 5,
 ) -> MatrixStatistics:
-    """Aggregate occurrence, unique-word, and pronunciation-variant counts.
+    """Aggregate occurrences, unique words, and IPA variants separately.
 
-    Occurrence percentages use all classified observations as denominator.
-    Unique-word percentages use all distinct classified words as denominator.
-    Variants are distinct by (case-folded word, variant index, source IPA).
-    Unclassified observations are excluded from cell denominators and reported
-    separately so they cannot silently distort the percentages.
+    Percentages use classified observations only. Unclassified observations are
+    reported separately and never silently included in a cell denominator.
     """
     if example_limit < 0:
         raise ValueError("example_limit must be non-negative")
@@ -35,19 +33,24 @@ def aggregate_matrix(
         cell = matrix.cells[item.row][item.column]
         if cell is None:
             raise ValueError("Classified observation points to an undefined matrix cell")
-        observation = item.observation
         if (
-            cell.grapheme.casefold() != observation.grapheme.casefold()
-            or cell.phoneme != observation.phoneme
-            or cell.tier != item.tier
+            item.observation.grapheme.casefold() != cell.grapheme.casefold()
+            and "..." not in cell.grapheme
         ):
             raise ValueError("Classified observation does not match its matrix cell")
-        by_cell[(item.row, item.column)].append(observation)
+        by_cell[(item.row, item.column)].append(item)
 
     total_occurrences = len(classification.classified)
-    all_words = {item.observation.word.casefold() for item in classification.classified}
+    all_words = {
+        item.observation.word.casefold()
+        for item in classification.classified
+    }
     all_variants = {
-        (item.observation.word.casefold(), item.observation.variant_index, item.observation.ipa)
+        (
+            item.observation.word.casefold(),
+            item.observation.variant_index,
+            item.observation.ipa,
+        )
         for item in classification.classified
     }
     total_unique_words = len(all_words)
@@ -57,33 +60,63 @@ def aggregate_matrix(
         for column_index, cell in enumerate(row):
             if cell is None:
                 continue
-            observations = by_cell[(row_index, column_index)]
-            words = {observation.word.casefold() for observation in observations}
+            items = by_cell[(row_index, column_index)]
+            words = {item.observation.word.casefold() for item in items}
             variants = {
-                (observation.word.casefold(), observation.variant_index, observation.ipa)
-                for observation in observations
+                (
+                    item.observation.word.casefold(),
+                    item.observation.variant_index,
+                    item.observation.ipa,
+                )
+                for item in items
             }
+            p_count = sum(item.tier == "P" for item in items)
+            u_count = sum(item.tier == "U" for item in items)
+
+            by_phoneme = defaultdict(list)
+            for item in items:
+                by_phoneme[(item.observation.phoneme, item.tier)].append(item)
+
+            phonemes = tuple(
+                PhonemeStatistics(
+                    phoneme=phoneme,
+                    tier=tier,
+                    occurrence_count=len(group),
+                    unique_word_count=len({
+                        item.observation.word.casefold() for item in group
+                    }),
+                )
+                for (phoneme, tier), group in sorted(
+                    by_phoneme.items(), key=lambda pair: (pair[0][1], pair[0][0])
+                )
+            )
             examples = tuple(sorted(
-                {observation.word for observation in observations},
+                {item.observation.word for item in items},
                 key=str.casefold,
             )[:example_limit])
-            occurrence_count = len(observations)
+            occurrence_count = len(items)
             unique_word_count = len(words)
+
             cell_statistics.append(CellStatistics(
                 row=row_index,
                 column=column_index,
+                cell_id=cell.id,
                 grapheme=cell.grapheme,
-                phoneme=cell.phoneme,
-                tier=cell.tier,
+                label=cell.label,
+                tier_p_occurrence_count=p_count,
+                tier_u_occurrence_count=u_count,
                 occurrence_count=occurrence_count,
                 unique_word_count=unique_word_count,
                 pronunciation_variant_count=len(variants),
                 occurrence_percentage=(
-                    occurrence_count / total_occurrences * 100 if total_occurrences else 0.0
+                    occurrence_count / total_occurrences * 100
+                    if total_occurrences else 0.0
                 ),
                 unique_word_percentage=(
-                    unique_word_count / total_unique_words * 100 if total_unique_words else 0.0
+                    unique_word_count / total_unique_words * 100
+                    if total_unique_words else 0.0
                 ),
+                phonemes=phonemes,
                 examples=examples,
             ))
 
