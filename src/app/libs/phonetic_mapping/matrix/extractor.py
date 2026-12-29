@@ -36,10 +36,11 @@ def _stress_for_span(
     nuclei = tuple(match.start() + ipa_start for match in _VOWEL.finditer(phoneme))
     if not nuclei:
         return "unstressed"
-    applicable = [
-        level for marker_offset, level in markers
-        if any(marker_offset <= nucleus for nucleus in nuclei)
-    ]
+    applicable = []
+    for marker_offset, level in markers:
+        next_nucleus = next((nucleus for nucleus in nuclei if nucleus >= marker_offset), None)
+        if next_nucleus is not None and next_nucleus < ipa_start + len(phoneme):
+            applicable.append(level)
     if "primary" in applicable:
         return "primary"
     if "secondary" in applicable:
