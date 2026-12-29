@@ -13,6 +13,13 @@ from .models import (
 
 
 
+def _grapheme_specificity(matrix_grapheme: str) -> int:
+    """Prefer split digraphs and multi-letter graphemes over single vowels."""
+    if "..." in matrix_grapheme:
+        return 2
+    return 2 if len(matrix_grapheme) > 1 else 1
+
+
 def classify_observations(
     observations: tuple[MatrixObservation, ...],
     matrix: MatrixDefinition,
