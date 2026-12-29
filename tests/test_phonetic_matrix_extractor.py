@@ -129,4 +129,7 @@ def test_silent_match_issue_includes_pronunciation_variant_context() -> None:
     assert issue.variant_index == 2
     assert issue.ipa == "/əˈbjuːs/"
     assert issue.grapheme == "e"
-    assert issue.alignment_segments == (("e", ""),)
+    assert issue.alignment_segments == (
+        ("a", "ə"), ("b", "b"), ("u", "juː"), ("s", "s"), ("e", ""),
+    )
+    assert issue.matched_segments == (("e", ""),)
