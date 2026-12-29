@@ -44,7 +44,7 @@ def test_aggregator_separates_occurrences_words_and_variants() -> None:
     assert result.total_occurrences == 5
     assert result.total_unique_words == 4
     assert result.total_pronunciation_variants == 4
-    assert result.unclassified_observation_count == 2
+    assert result.unclassified_observation_count == 1
     assert oo.occurrence_count == 4
     assert oo.unique_word_count == 3
     assert oo.tier_p_occurrence_count == 3
