@@ -148,3 +148,64 @@ def test_rejects_missing_reference_image(tmp_path: Path) -> None:
             "a landscape", tmp_path / "out.png",
             reference_image=tmp_path / "missing.png",
         )
+
+
+
+def test_sdxl_uses_model_specific_guidance_and_steps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.libs.playground.executors.generate_image as module
+    from PIL import Image
+
+    pipeline = Mock(return_value=SimpleNamespace(images=[Image.new("RGB", (1024, 1024))]))
+    loader = Mock(return_value=(pipeline, "cpu"))
+    monkeypatch.setattr(module, "load_pipeline", loader)
+
+    generate_image(
+        "a detailed portrait",
+        tmp_path / "sdxl.png",
+        size="1024x1024",
+        model_id="sdxl",
+        steps=30,
+    )
+
+    loader.assert_called_once_with(
+        "stabilityai/stable-diffusion-xl-base-1.0", "auto", image_to_image=False
+    )
+    assert pipeline.call_args.kwargs["num_inference_steps"] == 30
+    assert pipeline.call_args.kwargs["guidance_scale"] == 7.0
+
+
+def test_sdxl_image_to_image_accepts_more_than_four_steps(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.libs.playground.executors.generate_image as module
+    from PIL import Image
+
+    reference = tmp_path / "reference.png"
+    Image.new("RGB", (1024, 1024)).save(reference)
+    pipeline = Mock(return_value=SimpleNamespace(images=[Image.new("RGB", (1024, 1024))]))
+    monkeypatch.setattr(module, "load_pipeline", Mock(return_value=(pipeline, "cpu")))
+
+    generate_image(
+        "edit image",
+        tmp_path / "result.png",
+        size="1024x1024",
+        model_id="sdxl",
+        steps=30,
+        reference_image=reference,
+        strength=0.5,
+    )
+
+    assert pipeline.call_args.kwargs["num_inference_steps"] == 30
+    assert pipeline.call_args.kwargs["guidance_scale"] == 7.0
+
+
+def test_rejects_sdxl_size_for_sd_turbo(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="Unsupported size"):
+        generate_image("a cat", tmp_path / "out.png", size="1024x1024")
+
+
+def test_rejects_unknown_model(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="Unsupported model"):
+        generate_image("a cat", tmp_path / "out.png", model_id="unknown/model")
