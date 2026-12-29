@@ -56,7 +56,8 @@ def test_export_artifacts_writes_html_csv_and_diagnostics(tmp_path):
     )
 
     assert all(path.is_file() for path in paths.values())
-    assert "51" in paths["html"].read_text(encoding="utf-8")
+    html = paths["html"].read_text(encoding="utf-8")
+    assert html.count("No corpus observations yet") == 51
     diagnostics = json.loads(paths["diagnostics"].read_text(encoding="utf-8"))
     summary = json.loads(paths["summary"].read_text(encoding="utf-8"))
     assert diagnostics["dialect"] == "GB"
