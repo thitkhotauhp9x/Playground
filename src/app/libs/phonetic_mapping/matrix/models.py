@@ -1,8 +1,9 @@
-"""Typed observations extracted from Oxford IPA and grapheme alignment."""
+"""Typed observations and source-backed matrix definitions."""
 from dataclasses import dataclass
 from typing import Literal
 
 Stress = Literal["primary", "secondary", "unstressed", "unknown"]
+Tier = Literal["P", "U"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,45 +40,18 @@ class ExtractionResult:
 
 @dataclass(frozen=True, slots=True)
 class MatrixCell:
-    """A configured cell in the 6 × 9 spelling-to-phoneme matrix."""
+    """One spelling-pattern position and all its source-listed P/U pronunciations."""
+    id: str
     grapheme: str
-    phoneme: str
-    tier: Literal["P", "U"]
-
-
-
-@dataclass(frozen=True, slots=True)
-class ClassifiedObservation:
-    """An observation assigned to one matrix coordinate."""
-    observation: MatrixObservation
-    row: int
-    column: int
-    tier: Literal["P", "U"]
-
-
-
-@dataclass(frozen=True, slots=True)
-class UnclassifiedObservation:
-    """An observation that has no exact configured matrix cell."""
-    observation: MatrixObservation
-    reason: str
-
-
-
-@dataclass(frozen=True, slots=True)
-class ClassificationResult:
-    """Classified and unclassified observations; neither category is discarded."""
-    classified: tuple[ClassifiedObservation, ...]
-    unclassified: tuple[UnclassifiedObservation, ...]
-
+    label: str
+    tier_p: tuple[str, ...]
+    tier_u: tuple[str, ...]
+    groups: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class MatrixDefinition:
-    """Matrix layout. None marks an invalid or unused position.
-
-    Cell definitions must be transcribed from the approved source matrix.
-    """
+    """The approved six-by-nine source matrix; None marks an unused position."""
     cells: tuple[tuple[MatrixCell | None, ...], ...]
 
     def __post_init__(self) -> None:
@@ -88,22 +62,65 @@ class MatrixDefinition:
         defined = [cell for row in self.cells for cell in row if cell is not None]
         if len(defined) != 51:
             raise ValueError("Matrix must contain exactly 51 defined cells")
-        keys = [(cell.grapheme.casefold(), cell.phoneme) for cell in defined]
-        if len(keys) != len(set(keys)):
-            raise ValueError("Matrix contains duplicate grapheme–phoneme cells")
+        ids = [cell.id.casefold() for cell in defined]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Matrix contains duplicate cell IDs")
+        graphemes = [cell.grapheme.casefold() for cell in defined]
+        if len(graphemes) != len(set(graphemes)):
+            raise ValueError("Matrix contains duplicate grapheme patterns")
+        if any(not cell.tier_p and not cell.tier_u for cell in defined):
+            raise ValueError("Every defined cell must contain at least one P or U pronunciation")
+
+
+@dataclass(frozen=True, slots=True)
+class ClassifiedObservation:
+    """An observation assigned to a matrix coordinate and source tier."""
+    observation: MatrixObservation
+    row: int
+    column: int
+    tier: Tier
+    matched_rule: str
+
+
+@dataclass(frozen=True, slots=True)
+class UnclassifiedObservation:
+    """An observation that has no exact configured matrix pronunciation."""
+    observation: MatrixObservation
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class ClassificationResult:
+    """Classified and unclassified observations; neither category is discarded."""
+    classified: tuple[ClassifiedObservation, ...]
+    unclassified: tuple[UnclassifiedObservation, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PhonemeStatistics:
+    """Observed IPA realization within one matrix cell."""
+    phoneme: str
+    tier: Tier
+    occurrence_count: int
+    unique_word_count: int
+
+
 @dataclass(frozen=True, slots=True)
 class CellStatistics:
     """Corpus statistics for one defined matrix cell."""
     row: int
     column: int
+    cell_id: str
     grapheme: str
-    phoneme: str
-    tier: Literal["P", "U"]
+    label: str
+    tier_p_occurrence_count: int
+    tier_u_occurrence_count: int
     occurrence_count: int
     unique_word_count: int
     pronunciation_variant_count: int
     occurrence_percentage: float
     unique_word_percentage: float
+    phonemes: tuple[PhonemeStatistics, ...]
     examples: tuple[str, ...]
 
 
