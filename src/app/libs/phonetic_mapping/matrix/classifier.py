@@ -12,6 +12,7 @@ from .models import (
 )
 
 
+
 def classify_observations(
     observations: tuple[MatrixObservation, ...],
     matrix: MatrixDefinition,
