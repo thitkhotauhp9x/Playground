@@ -84,3 +84,29 @@ def test_optional_r_coverage_for_adhere() -> None:
     assert len(result.issues) == 1
     assert result.issues[0].reason == "Matched grapheme is silent"
     assert all(issue.reason != "Alignment does not cover normalized IPA" for issue in result.issues)
+
+
+def test_does_not_treat_u_in_qu_as_a_vowel_digraph_in_acquisition() -> None:
+    result = extract_observations(
+        "acquisition",
+        "/ˌækwɪˈzɪʃn/",
+        (("a", "æ"), ("c", ""), ("qu", "kw"), ("i", "ɪ"),
+         ("s", "z"), ("i", "ɪ"), ("t", "ʃ"), ("i", ""), ("o", ""), ("n", "n")),
+        "ui",
+    )
+
+    assert result.observations == ()
+    assert not result.issues
+
+
+def test_does_not_treat_u_in_qu_as_a_vowel_digraph_in_adequate() -> None:
+    result = extract_observations(
+        "adequate",
+        "/ˈædɪkwət/",
+        (("a", "æ"), ("d", "d"), ("e", "ɪ"), ("qu", "kw"),
+         ("a", "ə"), ("t", "t"), ("e", "")),
+        "ua",
+    )
+
+    assert result.observations == ()
+    assert not result.issues
