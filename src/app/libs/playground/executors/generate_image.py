@@ -12,7 +12,7 @@ MODEL_PROFILES = {
     "sd-turbo": {
         "model_id": "stabilityai/sd-turbo",
         "max_steps": 4,
-        "guidance_scale": profile["guidance_scale"],
+        "guidance_scale": 0.0,
         "sizes": {"512x512", "768x512", "512x768"},
     },
     "sdxl": {
@@ -116,7 +116,7 @@ def generate_image(
     pipeline_kwargs: dict[str, Any] = {
         "prompt": prompt,
         "num_inference_steps": steps,
-        "guidance_scale": 0.0,
+        "guidance_scale": profile["guidance_scale"],
     }
     if init_image is None:
         pipeline_kwargs.update(width=width, height=height)
