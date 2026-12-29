@@ -111,7 +111,7 @@ def generate_image(
             )
 
     pipeline, resolved_device = load_pipeline(
-        model_id, device, image_to_image=reference_image is not None
+        profile["model_id"], device, image_to_image=reference_image is not None
     )
     pipeline_kwargs: dict[str, Any] = {
         "prompt": prompt,
