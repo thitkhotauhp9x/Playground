@@ -14,15 +14,21 @@ _VOWEL = re.compile(
 
 
 def _normalize_with_stress(ipa: str) -> tuple[str, tuple[tuple[int, str], ...]]:
-    """Mirror normalize_ipa while retaining stress-marker offsets."""
+    """Mirror normalize_ipa while retaining stress-marker offsets.
+
+    Oxford parenthesized material is optional (for example, the /r/ in
+    /ə(r)/). Remove the complete optional segment before calculating offsets,
+    exactly as normalize_ipa does for the mapper.
+    """
+    source = re.sub(r"\([^()]*\)", "", ipa.lower().replace("ɡ", "g"))
     normalized: list[str] = []
     markers: list[tuple[int, str]] = []
-    for char in ipa.lower().replace("ɡ", "g"):
+    for char in source:
         if char == "ˈ":
             markers.append((len(normalized), "primary"))
         elif char == "ˌ":
             markers.append((len(normalized), "secondary"))
-        elif char in "/[]() ":
+        elif char in "/[] ":
             continue
         else:
             normalized.append(char)
