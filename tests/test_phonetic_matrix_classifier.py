@@ -79,6 +79,7 @@ def test_split_digraph_does_not_fall_back_to_single_letter_rule() -> None:
         word="name", ipa="/nɑːm/", grapheme="a", phoneme="ɑː",
         grapheme_start=1, grapheme_end=2, ipa_start=1, ipa_end=3,
         occurrence_index=0,
+        has_silent_final_e=True,
     )
     result = classify_observations((item,), MATRIX_DEFINITION)
     assert result.classified == ()
