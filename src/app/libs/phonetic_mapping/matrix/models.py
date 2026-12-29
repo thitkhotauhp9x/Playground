@@ -20,6 +20,7 @@ class MatrixObservation:
     occurrence_index: int
     variant_index: int = 0
     stress: Stress = "unknown"
+    has_silent_final_e: bool = False
 
 
 @dataclass(frozen=True, slots=True)
