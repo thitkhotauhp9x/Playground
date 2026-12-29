@@ -1,0 +1,11 @@
+services:
+  image-generator:
+    build:
+      context: .
+      dockerfile: Dockerfile.image-generator
+    image: playground-image-generator:local
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY}
+    volumes:
+      - ./output/images:/workspace/output
+    working_dir: /workspace
