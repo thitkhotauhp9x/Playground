@@ -78,12 +78,14 @@ def generate_image(
 
     image = result.images[0]
     output.parent.mkdir(parents=True, exist_ok=True)
+    created = False
     try:
         with output.open("xb") as image_file:
+            created = True
             image.save(image_file, format=SUPPORTED_FORMATS[image_format])
     except Exception:
-        # Remove only the file created by this invocation if encoding failed.
-        if output.exists():
+        # Remove only a file created by this invocation; never touch a pre-existing file.
+        if created and output.exists():
             output.unlink()
         raise
     print(f"Generated with {model_id} on {resolved_device}.")
