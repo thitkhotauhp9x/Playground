@@ -91,3 +91,27 @@ class MatrixDefinition:
         keys = [(cell.grapheme.casefold(), cell.phoneme) for cell in defined]
         if len(keys) != len(set(keys)):
             raise ValueError("Matrix contains duplicate grapheme–phoneme cells")
+@dataclass(frozen=True, slots=True)
+class CellStatistics:
+    """Corpus statistics for one defined matrix cell."""
+    row: int
+    column: int
+    grapheme: str
+    phoneme: str
+    tier: Literal["P", "U"]
+    occurrence_count: int
+    unique_word_count: int
+    pronunciation_variant_count: int
+    occurrence_percentage: float
+    unique_word_percentage: float
+    examples: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MatrixStatistics:
+    """Aggregated counts with explicit denominators."""
+    cells: tuple[CellStatistics, ...]
+    total_occurrences: int
+    total_unique_words: int
+    total_pronunciation_variants: int
+    unclassified_observation_count: int
