@@ -54,3 +54,9 @@ def test_reports_alignment_coverage_mismatch() -> None:
     result = extract_observations("cat", "kæt", (("c", "k"), ("a", "æ")), "a")
     assert result.observations == ()
     assert result.issues[0].reason == "Alignment does not cover the spelling"
+
+
+def test_consonant_alignment_does_not_claim_unstressed_vowel() -> None:
+    result = extract_observations("b", "b", (("b", "b"),), "b")
+
+    assert result.observations[0].stress == "unknown"
