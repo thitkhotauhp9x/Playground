@@ -66,6 +66,7 @@ def test_classifier_does_not_guess_unconfigured_pairs() -> None:
 
 def test_classifier_keeps_repeated_observations_separate() -> None:
     observation = make_observation("g2", "p2")
-    result = classify_observations((observation, replace(observation, occurrence_index=1)), make_matrix())
+    repeated = replace(observation, occurrence_index=1)
+    result = classify_observations((observation, repeated), make_matrix())
     assert len(result.classified) == 2
     assert [item.observation.occurrence_index for item in result.classified] == [0, 1]
