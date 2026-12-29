@@ -194,6 +194,8 @@ Không nên chỉ lưu một chuỗi Thought nối tiếp nếu mục tiêu là 
 
 **Lưu ý về thuật toán tham chiếu:** Mã Tree of Thoughts của Princeton có triển khai BFS theo từng tầng và giới hạn số trạng thái được chọn ở mỗi tầng thông qua tham số chọn mẫu. Khi có giới hạn này, hành vi thực tế gần với Beam Search hơn BFS vét cạn. Tài liệu và API của framework cần phân biệt rõ hai chế độ.
 
+**Tài liệu giải thích DFS:** Xem [Depth-First Search (DFS) trong Tree of Thoughts](tree-of-thoughts-dfs.md) để tìm hiểu Stack/LIFO, thứ tự mở rộng nhánh, Backtracking, vai trò của Generator/Evaluator/Validator, độ phức tạp, giới hạn và checklist kiểm thử.
+
 ### 6.1. Vòng lặp tìm kiếm
 
 1. Khởi tạo Root Node từ Problem.
