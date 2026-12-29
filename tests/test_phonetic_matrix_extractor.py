@@ -44,8 +44,9 @@ def test_rejects_partial_match_inside_multigraph() -> None:
         "book", "bʊk", (("b", "b"), ("oo", "ʊ"), ("k", "k")), "o",
     )
     assert result.observations == ()
-    assert len(result.issues) == 1
-    assert "complete grapheme boundaries" in result.issues[0].reason
+    assert len(result.issues) == 2
+    assert [(issue.start, issue.end) for issue in result.issues] == [(1, 2), (2, 3)]
+    assert all("complete grapheme boundaries" in issue.reason for issue in result.issues)
 
 
 
