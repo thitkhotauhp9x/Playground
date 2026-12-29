@@ -57,14 +57,34 @@ def test_non_404_http_error_is_not_suppressed(monkeypatch, tmp_path) -> None:
 
 
 def test_successful_html_response_is_cached(monkeypatch, tmp_path) -> None:
-    html = (
-        '<div class="top-container"><div class="webtop">'
-        '<div class="phons_br"><span class="phon">/həˈləʊ/</span></div>'
-        '</div><div class="inflections">'
-        '<div id="hello_inflg_1"><div class="phons_br">'
-        '<span class="phon">/həˈləʊz/</span></div></div>'
-        '</div></div>'
-    )
+    html = """
+    <div class="top-container">
+      <div class="webtop">
+        <h1 class="headword">hello</h1>
+        <span class="phonetics">
+          <div class="phons_br">
+            <span class="phon">/həˈləʊ/</span>
+          </div>
+        </span>
+        <div class="collapse">
+          <span class="unbox" unbox="verbforms">
+            <table class="verb_forms_table">
+              <tr class="verb_form" form="thirdps">
+                <td class="verb_form">hellos</td>
+                <td class="verb_phons">
+                  <span class="phonetics">
+                    <div class="phons_br">
+                      <span class="phon">/həˈləʊz/</span>
+                    </div>
+                  </span>
+                </td>
+              </tr>
+            </table>
+          </span>
+        </div>
+      </div>
+    </div>
+    """
     response = _response(
         200, html,
         "https://www.oxfordlearnersdictionaries.com/definition/english/hello"
