@@ -11,7 +11,7 @@ from app.libs.phonetic_mapping.matrix import (
 
 def make_matrix() -> MatrixDefinition:
     cells = [
-        MatrixCell(f"g{index}", f"p{index}", "P" if index < 45 else "U")
+        MatrixCell("<script>" if index == 0 else f"g{index}", f"p{index}", "P" if index < 45 else "U")
         for index in range(51)
     ] + [None, None, None]
     return MatrixDefinition(tuple(
@@ -53,7 +53,9 @@ def test_renderer_outputs_six_rows_and_nine_columns() -> None:
 
 
 def test_renderer_escapes_untrusted_grapheme_and_title() -> None:
-    html = render_matrix_html(make_statistics(), make_matrix(), title="<img src=x onerror=alert(1)>")
+    html = render_matrix_html(
+        make_statistics(), make_matrix(), title="<img src=x onerror=alert(1)>"
+    )
     assert "<script>" not in html
     assert "<img src=x" not in html
     assert "&lt;script&gt;" in html
@@ -61,7 +63,7 @@ def test_renderer_escapes_untrusted_grapheme_and_title() -> None:
 
 
 def test_renderer_displays_unclassified_count() -> None:
-    html = render_matrix_html(make_statistics())
+    html = render_matrix_html(make_statistics(), make_matrix())
     assert "Unclassified: 2" in html
 
 
