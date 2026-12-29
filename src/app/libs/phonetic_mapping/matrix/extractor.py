@@ -135,7 +135,8 @@ def extract_observations(
                 variant_index=variant_index,
                 ipa=ipa,
                 grapheme=spelling[start:end],
-                alignment_segments=tuple(
+                alignment_segments=tuple(alignment),
+                matched_segments=tuple(
                     (span[4], span[5])
                     for span in spans
                     if span[0] < end and span[1] > start
@@ -154,7 +155,8 @@ def extract_observations(
                 variant_index=variant_index,
                 ipa=ipa,
                 grapheme=spelling[start:end],
-                alignment_segments=tuple((span[4], span[5]) for span in covered),
+                alignment_segments=tuple(alignment),
+                matched_segments=tuple((span[4], span[5]) for span in covered),
             ))
             continue
 
