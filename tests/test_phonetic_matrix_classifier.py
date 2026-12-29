@@ -125,10 +125,10 @@ def test_pronounced_final_e_does_not_trigger_split_digraph() -> None:
 
 
 def test_unmarked_pronunciation_is_shared_by_gb_and_us() -> None:
-    item = observation("ia", "e", word="special")
+    item = observation("ai", "eɪ", word="rain")
     gb = classify_observations((item,), MATRIX_DEFINITION, dialect="GB")
     us = classify_observations((item,), MATRIX_DEFINITION, dialect="US")
     assert len(gb.classified) == 1
     assert len(us.classified) == 1
-    assert gb.classified[0].tier == "U"
-    assert us.classified[0].tier == "U"
+    assert gb.classified[0].tier == "P"
+    assert us.classified[0].tier == "P"
