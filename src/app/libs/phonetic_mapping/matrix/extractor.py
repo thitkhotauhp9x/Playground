@@ -86,11 +86,23 @@ def extract_observations(
 
     if spelling_cursor != len(spelling):
         return ExtractionResult((), (
-            ExtractionIssue(word, 0, len(spelling), "Alignment does not cover the spelling"),
+            ExtractionIssue(
+                word, 0, len(spelling), "Alignment does not cover the spelling",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling,
+                alignment_segments=tuple(alignment),
+            ),
         ))
     if ipa_cursor != len(normalized_ipa):
         return ExtractionResult((), (
-            ExtractionIssue(word, 0, len(spelling), "Alignment does not cover normalized IPA"),
+            ExtractionIssue(
+                word, 0, len(spelling), "Alignment does not cover normalized IPA",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling,
+                alignment_segments=tuple(alignment),
+            ),
         ))
 
     all_nuclei = tuple(match.start() for match in _VOWEL.finditer(normalized_ipa))
@@ -120,13 +132,30 @@ def extract_observations(
             issues.append(ExtractionIssue(
                 word, start, end,
                 "Regex match does not align to complete grapheme boundaries",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling[start:end],
+                alignment_segments=tuple(
+                    (span[4], span[5])
+                    for span in spans
+                    if span[0] < end and span[1] > start
+                ),
             ))
             continue
 
         ipa_start, ipa_end = covered[0][2], covered[-1][3]
         phoneme = "".join(span[5] for span in covered)
         if not phoneme:
-            issues.append(ExtractionIssue(word, start, end, "Matched grapheme is silent"))
+            issues.append(ExtractionIssue(
+                word,
+                start,
+                end,
+                "Matched grapheme is silent",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling[start:end],
+                alignment_segments=tuple((span[4], span[5]) for span in covered),
+            ))
             continue
 
         observations.append(MatrixObservation(
