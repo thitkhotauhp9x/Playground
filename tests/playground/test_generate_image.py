@@ -130,7 +130,7 @@ def test_rejects_invalid_image_to_image_strength(tmp_path: Path) -> None:
 
     reference = tmp_path / "reference.png"
     Image.new("RGB", (32, 32)).save(reference)
-    with pytest.raises(ValueError, match="strength"):
+    with pytest.raises(ValueError, match="(?i)strength"):
         generate_image(
             "a landscape", tmp_path / "out.png",
             reference_image=reference, strength=0.0,
