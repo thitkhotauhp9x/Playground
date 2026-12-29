@@ -79,5 +79,8 @@ def test_optional_r_coverage_for_adhere() -> None:
         "a|e",
     )
 
-    assert [item.grapheme for item in result.observations] == ["a", "e", "e"]
-    assert not result.issues
+    assert [item.grapheme for item in result.observations] == ["a", "e"]
+    assert [item.phoneme for item in result.observations] == ["ə", "ɪə"]
+    assert len(result.issues) == 1
+    assert result.issues[0].reason == "Matched grapheme is silent"
+    assert all(issue.reason != "Alignment does not cover normalized IPA" for issue in result.issues)
