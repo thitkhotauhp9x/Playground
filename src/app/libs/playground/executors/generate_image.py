@@ -1,8 +1,4 @@
-"""Generate raster images with a local Hugging Face Diffusers model.
-
-The default backend is SD-Turbo. Model weights are downloaded once and cached locally.
-No hosted image-generation API or API key is used.
-"""
+"""Generate raster images locally with Hugging Face Diffusers."""
 from __future__ import annotations
 
 import argparse
@@ -15,10 +11,12 @@ SUPPORTED_FORMATS = {"png": "PNG", "jpeg": "JPEG", "webp": "WEBP"}
 DEFAULT_MODEL = "stabilityai/sd-turbo"
 
 
-def load_pipeline(model_id: str, device: str = "auto") -> tuple[Any, str]:
-    """Load a Diffusers text-to-image pipeline on the best available device."""
+def load_pipeline(
+    model_id: str, device: str = "auto", image_to_image: bool = False
+) -> tuple[Any, str]:
+    """Load the appropriate Diffusers pipeline on the best available device."""
     import torch
-    from diffusers import AutoPipelineForText2Image
+    from diffusers import AutoPipelineForImage2Image, AutoPipelineForText2Image
 
     if device == "auto":
         if torch.cuda.is_available():
@@ -29,10 +27,9 @@ def load_pipeline(model_id: str, device: str = "auto") -> tuple[Any, str]:
             device = "cpu"
 
     dtype = torch.float16 if device in {"cuda", "mps"} else torch.float32
-    pipeline = AutoPipelineForText2Image.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        use_safetensors=True,
+    pipeline_class = AutoPipelineForImage2Image if image_to_image else AutoPipelineForText2Image
+    pipeline = pipeline_class.from_pretrained(
+        model_id, torch_dtype=dtype, use_safetensors=True
     )
     pipeline.to(device)
     return pipeline, device
@@ -47,8 +44,10 @@ def generate_image(
     device: str = "auto",
     steps: int = 4,
     seed: int | None = None,
+    reference_image: Path | None = None,
+    strength: float = 0.5,
 ) -> Path:
-    """Generate one image locally and save it without overwriting existing files."""
+    """Generate an image, optionally conditioned on a reference image."""
     prompt = prompt.strip()
     if not prompt:
         raise ValueError("Prompt must not be empty.")
@@ -64,40 +63,62 @@ def generate_image(
         raise ValueError("SD-Turbo supports 1 to 4 inference steps in this CLI.")
     if seed is not None and not 0 <= seed <= (2**64 - 1):
         raise ValueError("Seed must be between 0 and 2**64 - 1.")
+    if reference_image is not None:
+        if not reference_image.is_file():
+            raise FileNotFoundError(f"Reference image does not exist: {reference_image}")
+        if not 0.0 < strength <= 1.0:
+            raise ValueError("Strength must be greater than 0 and at most 1.")
+        if steps * strength < 1.0:
+            raise ValueError(
+                "For SD-Turbo, inference steps multiplied by strength must be at least 1."
+            )
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite existing file: {output}")
 
+    from PIL import Image, ImageOps
+
     width, height = (int(part) for part in size.split("x"))
-    pipeline, resolved_device = load_pipeline(model_id, device)
+    init_image = None
+    if reference_image is not None:
+        with Image.open(reference_image) as source:
+            init_image = ImageOps.fit(
+                source.convert("RGB"), (width, height), method=Image.Resampling.LANCZOS
+            )
+
+    pipeline, resolved_device = load_pipeline(
+        model_id, device, image_to_image=reference_image is not None
+    )
     pipeline_kwargs: dict[str, Any] = {
         "prompt": prompt,
-        "width": width,
-        "height": height,
         "num_inference_steps": steps,
         "guidance_scale": 0.0,
     }
+    if init_image is None:
+        pipeline_kwargs.update(width=width, height=height)
+    else:
+        pipeline_kwargs.update(image=init_image, strength=strength)
     if seed is not None:
         import torch
 
-        # A CPU generator keeps seeded noise reproducible across CPU, CUDA, and MPS.
+        # A CPU generator keeps seeded initial noise reproducible across devices.
         pipeline_kwargs["generator"] = torch.Generator(device="cpu").manual_seed(seed)
+
     result = pipeline(**pipeline_kwargs)
     if not result.images:
         raise RuntimeError("The local diffusion pipeline returned no image.")
 
-    image = result.images[0]
     output.parent.mkdir(parents=True, exist_ok=True)
     created = False
     try:
         with output.open("xb") as image_file:
             created = True
-            image.save(image_file, format=SUPPORTED_FORMATS[image_format])
+            result.images[0].save(image_file, format=SUPPORTED_FORMATS[image_format])
     except Exception:
-        # Remove only a file created by this invocation; never touch a pre-existing file.
         if created and output.exists():
             output.unlink()
         raise
-    print(f"Generated with {model_id} on {resolved_device}.")
+    mode = "image-to-image" if reference_image is not None else "text-to-image"
+    print(f"Generated with {model_id} on {resolved_device} ({mode}).")
     return output
 
 
@@ -110,11 +131,13 @@ def main() -> None:
     parser.add_argument("--model", default=os.getenv("IMAGE_MODEL", DEFAULT_MODEL))
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto")
     parser.add_argument("--steps", type=int, default=4)
-    parser.add_argument("--seed", type=int, help="Optional random seed for reproducible generation")
+    parser.add_argument("--seed", type=int, help="Optional random seed")
+    parser.add_argument("--image", type=Path, help="Optional local reference image")
+    parser.add_argument("--strength", type=float, default=0.5, help="Image-to-image strength (0, 1]")
     args = parser.parse_args()
     saved_path = generate_image(
         args.prompt, args.output, args.size, args.image_format,
-        args.model, args.device, args.steps, args.seed,
+        args.model, args.device, args.steps, args.seed, args.image, args.strength,
     )
     print(f"Saved image to {saved_path.resolve()}")
 
