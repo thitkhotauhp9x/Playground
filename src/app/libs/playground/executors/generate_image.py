@@ -46,6 +46,7 @@ def generate_image(
     model_id: str = DEFAULT_MODEL,
     device: str = "auto",
     steps: int = 4,
+    seed: int | None = None,
 ) -> Path:
     """Generate one image locally and save it without overwriting existing files."""
     prompt = prompt.strip()
@@ -61,18 +62,26 @@ def generate_image(
         raise ValueError("Model ID must not be empty.")
     if not 1 <= steps <= 4:
         raise ValueError("SD-Turbo supports 1 to 4 inference steps in this CLI.")
+    if seed is not None and not 0 <= seed <= (2**64 - 1):
+        raise ValueError("Seed must be between 0 and 2**64 - 1.")
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite existing file: {output}")
 
     width, height = (int(part) for part in size.split("x"))
     pipeline, resolved_device = load_pipeline(model_id, device)
-    result = pipeline(
-        prompt=prompt,
-        width=width,
-        height=height,
-        num_inference_steps=steps,
-        guidance_scale=0.0,
-    )
+    pipeline_kwargs: dict[str, Any] = {
+        "prompt": prompt,
+        "width": width,
+        "height": height,
+        "num_inference_steps": steps,
+        "guidance_scale": 0.0,
+    }
+    if seed is not None:
+        import torch
+
+        # A CPU generator keeps seeded noise reproducible across CPU, CUDA, and MPS.
+        pipeline_kwargs["generator"] = torch.Generator(device="cpu").manual_seed(seed)
+    result = pipeline(**pipeline_kwargs)
     if not result.images:
         raise RuntimeError("The local diffusion pipeline returned no image.")
 
@@ -101,10 +110,11 @@ def main() -> None:
     parser.add_argument("--model", default=os.getenv("IMAGE_MODEL", DEFAULT_MODEL))
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto")
     parser.add_argument("--steps", type=int, default=4)
+    parser.add_argument("--seed", type=int, help="Optional random seed for reproducible generation")
     args = parser.parse_args()
     saved_path = generate_image(
         args.prompt, args.output, args.size, args.image_format,
-        args.model, args.device, args.steps,
+        args.model, args.device, args.steps, args.seed,
     )
     print(f"Saved image to {saved_path.resolve()}")
 
