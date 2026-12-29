@@ -1,6 +1,6 @@
 # Local raster image generator
 
-This tool performs image synthesis locally with Hugging Face Diffusers and a model downloaded to the local machine. It does **not** call OpenAI Images API or require an API key. The default model is stabilityai/sd-turbo; set IMAGE_MODEL or pass --model to use another compatible Diffusers text-to-image model.
+This tool performs image synthesis locally with Hugging Face Diffusers and a model downloaded to the local machine. It does **not** call OpenAI Images API or require an API key. The default model is SD-Turbo. SDXL Base 1.0 is also supported for higher-quality text-to-image and image-to-image generation. Select a model with `--model sd-turbo|sdxl` or the GitHub Actions manual-run input.
 
 ## Requirements
 
@@ -42,15 +42,16 @@ IMAGE_MODEL="your-org/your-diffusers-model" \
 
 ## Options
 
-- Sizes: 512x512, 768x512, 512x768.
+- Sizes: SD-Turbo supports 512x512, 768x512, 512x768; SDXL additionally supports 1024x1024, 1024x768, 768x1024.
 - Formats: PNG, JPEG, WebP.
-- SD-Turbo inference steps: 1–4 (default 4).
+- SD-Turbo inference steps: 1–4 (default 4), guidance scale 0.0.
+- SDXL inference steps: 1–50 (start with 20–30), guidance scale 7.0.
 - Seed: optional integer for repeatable initial noise; omit it for a random seed.
 - Negative prompts are not supported by the default SD-Turbo configuration. Its model card explicitly states that it does not use `negative_prompt` and recommends `guidance_scale=0.0`.
-- Model: --model or IMAGE_MODEL.
+- Model: `--model sd-turbo|sdxl`; GitHub Actions also exposes this selection. SDXL uses `stabilityai/stable-diffusion-xl-base-1.0` under the CreativeML Open RAIL++-M license.
 - Device: --device auto|cpu|cuda|mps.
 
-Existing output files are never overwritten. The default SD-Turbo configuration uses a guidance scale of 0 and up to four inference steps. Different models may require model-specific generation settings. A supplied seed makes the initial random noise reproducible, but exact pixel-identical output is not guaranteed across different hardware, library versions, or numerical backends.
+Existing output files are never overwritten. SD-Turbo uses a guidance scale of 0 and up to four inference steps. SDXL uses a guidance scale of 7 and supports up to 50 steps. Different models may require model-specific generation settings. A supplied seed makes the initial random noise reproducible, but exact pixel-identical output is not guaranteed across different hardware, library versions, or numerical backends.
 
 ## CI
 
