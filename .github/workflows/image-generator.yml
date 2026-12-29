@@ -31,6 +31,11 @@ on:
           - jpeg
           - webp
         default: png
+      seed:
+        description: "Optional random seed; leave blank for a random result"
+        required: false
+        type: string
+        default: ""
       inference_steps:
         description: "SD-Turbo inference steps (1–4)"
         required: true
@@ -88,6 +93,7 @@ jobs:
       IMAGE_SIZE: ${{ inputs.size }}
       IMAGE_FORMAT: ${{ inputs.image_format }}
       IMAGE_STEPS: ${{ inputs.inference_steps }}
+      IMAGE_SEED: ${{ inputs.seed }}
       HF_HOME: ${{ github.workspace }}/.cache/huggingface
     steps:
       - uses: actions/checkout@v4
