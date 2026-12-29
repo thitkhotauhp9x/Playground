@@ -12,9 +12,11 @@ from .models import (
     MatrixDefinition,
     MatrixObservation,
     MatrixStatistics,
+    PhonemeStatistics,
     UnclassifiedObservation,
 )
 from .renderer import render_matrix_html
+from .source_data import MATRIX_DEFINITION
 
 __all__ = [
     "CellStatistics",
@@ -22,10 +24,12 @@ __all__ = [
     "ClassifiedObservation",
     "ExtractionIssue",
     "ExtractionResult",
+    "MATRIX_DEFINITION",
     "MatrixCell",
     "MatrixDefinition",
     "MatrixObservation",
     "MatrixStatistics",
+    "PhonemeStatistics",
     "UnclassifiedObservation",
     "aggregate_matrix",
     "classify_observations",
