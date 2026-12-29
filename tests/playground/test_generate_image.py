@@ -64,3 +64,32 @@ def test_missing_pipeline_image_is_reported(
     )
     with pytest.raises(RuntimeError, match="no image"):
         generate_image("a cat", tmp_path / "out.png")
+
+
+
+def test_seed_is_passed_to_pipeline_as_cpu_generator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+    import app.libs.playground.executors.generate_image as module
+
+    generator = Mock()
+    generator.manual_seed.return_value = "seeded-generator"
+    torch = SimpleNamespace(Generator=Mock(return_value=generator))
+    monkeypatch.setitem(sys.modules, "torch", torch)
+
+    pipeline = Mock(return_value=SimpleNamespace(images=[]))
+    monkeypatch.setattr(module, "load_pipeline", Mock(return_value=(pipeline, "cpu")))
+
+    with pytest.raises(RuntimeError, match="no image"):
+        generate_image("a cat", tmp_path / "out.png", seed=1234)
+
+    torch.Generator.assert_called_once_with(device="cpu")
+    generator.manual_seed.assert_called_once_with(1234)
+    assert pipeline.call_args.kwargs["generator"] == "seeded-generator"
+
+
+@pytest.mark.parametrize("seed", [-1, 2**64])
+def test_rejects_invalid_seed(tmp_path: Path, seed: int) -> None:
+    with pytest.raises(ValueError, match="Seed"):
+        generate_image("a cat", tmp_path / "out.png", seed=seed)
