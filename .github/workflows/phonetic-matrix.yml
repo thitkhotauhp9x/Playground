@@ -1,0 +1,117 @@
+name: Phonetic matrix corpus statistics
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_words:
+        description: "Maximum unique spellings to process (1-5000; default 100)"
+        required: true
+        default: 100
+        type: number
+      max_workers:
+        description: "Concurrent Oxford requests (1-4; default 4)"
+        required: true
+        default: 4
+        type: number
+      dialect:
+        description: "Dialect used to classify source IPA rules"
+        required: true
+        default: GB
+        type: choice
+        options:
+          - GB
+          - US
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phonetic-matrix-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-matrix:
+    name: Build Oxford-backed phonetic matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OXFORD_CACHE_ENABLED: "1"
+      OXFORD_MIN_REQUEST_INTERVAL: "0.25"
+      OXFORD_CACHE_PATH: data/cache/oxford_cache.db
+      OXFORD_CACHE_SNAPSHOT_PATH: data/cache/oxford_cache.snapshot.db
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: poetry
+          cache-dependency-path: poetry.lock
+
+      - name: Validate run parameters
+        env:
+          MAX_WORDS: \${{ inputs.max_words }}
+          MAX_WORKERS: \${{ inputs.max_workers }}
+        run: |
+          if ! [[ "$MAX_WORDS" =~ ^[0-9]+$ ]] || [ "$MAX_WORDS" -lt 1 ] || [ "$MAX_WORDS" -gt 5000 ]; then
+            echo "::error::max_words must be an integer between 1 and 5000."
+            exit 1
+          fi
+          if ! [[ "$MAX_WORKERS" =~ ^[0-9]+$ ]] || [ "$MAX_WORKERS" -lt 1 ] || [ "$MAX_WORKERS" -gt 4 ]; then
+            echo "::error::max_workers must be an integer between 1 and 4."
+            exit 1
+          fi
+
+      - name: Restore Oxford SQLite cache snapshot
+        uses: actions/cache/restore@v4
+        with:
+          path: data/cache/oxford_cache.snapshot.db
+          key: ubuntu-python-3.14-oxford-cache-v1-\${{ github.run_id }}-\${{ github.run_attempt }}
+          restore-keys: |
+            ubuntu-python-3.14-oxford-cache-v1-
+
+      - name: Install Poetry
+        run: python -m pip install "poetry==2.4.1"
+
+      - name: Install project dependencies
+        run: poetry install --only main --no-interaction --no-ansi
+
+      - name: Restore snapshot into live SQLite database
+        run: |
+          poetry run python -m app.libs.dictionaries.oxford_cache restore \
+            --snapshot "$OXFORD_CACHE_SNAPSHOT_PATH" \
+            --database "$OXFORD_CACHE_PATH"
+
+      - name: Run bounded Oxford corpus lookup and build matrix
+        env:
+          MAX_WORDS: \${{ inputs.max_words }}
+          MAX_WORKERS: \${{ inputs.max_workers }}
+          DIALECT: \${{ inputs.dialect }}
+        run: |
+          poetry run python -m app.libs.phonetic_mapping.matrix.cli \
+            --input output/csv/american_oxford_5000.csv \
+            --max-words "$MAX_WORDS" \
+            --max-workers "$MAX_WORKERS" \
+            --dialect "$DIALECT" \
+            --output-dir artifacts/phonetic-matrix
+
+      - name: Save updated Oxford SQLite cache snapshot
+        if: \${{ always() && hashFiles('data/cache/oxford_cache.snapshot.db') != '' }}
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: data/cache/oxford_cache.snapshot.db
+          key: ubuntu-python-3.14-oxford-cache-v1-\${{ github.run_id }}-\${{ github.run_attempt }}
+
+      - name: Upload matrix artifacts
+        if: \${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: phonetic-matrix-\${{ inputs.dialect }}-\${{ inputs.max_words }}-words
+          path: artifacts/phonetic-matrix/
+          if-no-files-found: warn
+          retention-days: 30
