@@ -110,3 +110,23 @@ def test_does_not_treat_u_in_qu_as_a_vowel_digraph_in_adequate() -> None:
 
     assert result.observations == ()
     assert not result.issues
+
+
+
+def test_silent_match_issue_includes_pronunciation_variant_context() -> None:
+    result = extract_observations(
+        "abuse",
+        "/əˈbjuːs/",
+        (("a", "ə"), ("b", "b"), ("u", "juː"), ("s", "s"), ("e", "")),
+        "e",
+        variant_index=2,
+    )
+
+    assert result.observations == ()
+    assert len(result.issues) == 1
+    issue = result.issues[0]
+    assert issue.reason == "Matched grapheme is silent"
+    assert issue.variant_index == 2
+    assert issue.ipa == "/əˈbjuːs/"
+    assert issue.grapheme == "e"
+    assert issue.alignment_segments == (("e", ""),)
