@@ -36,9 +36,7 @@ def _stress_for_span(
     all_nuclei: tuple[int, ...],
 ) -> Stress:
     """Return stress only when a marker targets a nucleus inside this span."""
-    if not any(_VOWEL.fullmatch(phoneme[start:end]) for start, end in (
-        (match.start(), match.end()) for match in _VOWEL.finditer(phoneme)
-    )):
+    if not tuple(_VOWEL.finditer(phoneme)):
         return "unknown"
     applicable = []
     for marker_offset, level in markers:
