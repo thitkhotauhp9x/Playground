@@ -78,3 +78,15 @@ def test_classifier_keeps_repeated_observations_separate() -> None:
     result = classify_observations((observation, repeated), make_matrix())
     assert len(result.classified) == 2
     assert [item.observation.occurrence_index for item in result.classified] == [0, 1]
+
+def test_source_matrix_preserves_new_and_rare_group_membership() -> None:
+    defined = [
+        cell
+        for row in MATRIX_DEFINITION.cells
+        for cell in row
+        if cell is not None
+    ]
+    assert sum("new11" in cell.groups for cell in defined) == 11
+    assert sum("rare6" in cell.groups for cell in defined) == 6
+    assert sum("supp5" in cell.groups for cell in defined) == 5
+    assert sum("single6" in cell.groups for cell in defined) == 6
