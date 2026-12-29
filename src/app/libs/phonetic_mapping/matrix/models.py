@@ -40,6 +40,7 @@ class ExtractionIssue:
     ipa: str = ""
     grapheme: str = ""
     alignment_segments: tuple[tuple[str, str], ...] = ()
+    matched_segments: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
