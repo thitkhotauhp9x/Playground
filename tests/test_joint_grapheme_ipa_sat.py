@@ -1,6 +1,7 @@
 """Tests for joint SAT spelling segmentation and IPA alignment."""
 
 from app.libs.phonetic_mapping.mapper import map_phonetic
+from app.libs.phonetic_mapping.phonemes import normalize_ipa
 from app.libs.phonetic_mapping.segmentation import generate_joint_candidates
 
 
@@ -41,6 +42,7 @@ def test_joint_sat_handles_multigraph_and_loanword_vowel_variants() -> None:
     assert "".join(phoneme for _, phoneme in soiree) == "swɑːreɪ"
     assert ("oi", "wɑː") in soiree
 
+
 def test_joint_sat_preserves_existing_single_character_mapping() -> None:
     assert map_phonetic("cat", "/kæt/") == [
         ("c", "k"),
@@ -51,3 +53,29 @@ def test_joint_sat_preserves_existing_single_character_mapping() -> None:
 
 def test_joint_sat_returns_none_when_no_complete_path_exists() -> None:
     assert map_phonetic("newsreel", "/ˈnjuːzriːx/") is None
+
+
+def test_normalize_ipa_omits_oxford_optional_r_for_non_rhotic_brE() -> None:
+    assert normalize_ipa("/ˈeɪkə(r)/") == "eɪkə"
+
+
+# Exact BrE word/IPA pairs from workflow run #52495597542.
+# These cover the missing /jə/ value for u, /z/ for x, and Oxford's
+# parenthesized optional /r/ notation.
+RECENT_ALIGNMENT_FAILURES = [
+    ("accumulate", "/əˈkjuːmjəleɪt/"),
+    ("accumulation", "/əˌkjuːmjəˈleɪʃn/"),
+    ("accuracy", "/ˈækjərəsi/"),
+    ("accurately", "/ˈækjərətli/"),
+    ("acre", "/ˈeɪkə(r)/"),
+    ("ambulance", "/ˈæmbjələns/"),
+    ("anxiety", "/æŋˈzaɪəti/"),
+]
+
+
+def test_recent_alignment_failures_are_mappable() -> None:
+    for word, ipa in RECENT_ALIGNMENT_FAILURES:
+        result = map_phonetic(word, ipa)
+        assert result is not None, f"Could not align {word!r} with {ipa!r}"
+        assert "".join(grapheme for grapheme, _ in result) == word
+        assert "".join(phoneme for _, phoneme in result) == normalize_ipa(ipa)
