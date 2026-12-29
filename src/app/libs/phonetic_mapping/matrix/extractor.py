@@ -31,14 +31,16 @@ def _stress_for_span(
     ipa_start: int,
     phoneme: str,
     markers: tuple[tuple[int, str], ...],
+    all_nuclei: tuple[int, ...],
 ) -> Stress:
-    """Return stress when a marker precedes a vowel nucleus in this span."""
-    nuclei = tuple(match.start() + ipa_start for match in _VOWEL.finditer(phoneme))
-    if not nuclei:
+    """Return stress only when a marker targets a nucleus inside this span."""
+    if not any(match.start() < len(phoneme) for match in _VOWEL.finditer(phoneme)):
         return "unstressed"
     applicable = []
     for marker_offset, level in markers:
-        next_nucleus = next((nucleus for nucleus in nuclei if nucleus >= marker_offset), None)
+        next_nucleus = next(
+            (nucleus for nucleus in all_nuclei if nucleus >= marker_offset), None
+        )
         if next_nucleus is not None and ipa_start <= next_nucleus < ipa_start + len(phoneme):
             applicable.append(level)
     if "primary" in applicable:
@@ -82,6 +84,7 @@ def extract_observations(
             ExtractionIssue(word, 0, len(spelling), "Alignment does not cover normalized IPA"),
         ))
 
+    all_nuclei = tuple(match.start() for match in _VOWEL.finditer(normalized_ipa))
     observations: list[MatrixObservation] = []
     issues: list[ExtractionIssue] = []
     matches = [match for match in compiled.finditer(spelling) if match.end() > match.start()]
@@ -118,6 +121,11 @@ def extract_observations(
             ipa_end=ipa_end,
             occurrence_index=occurrence_index,
             variant_index=variant_index,
-            stress=_stress_for_span(ipa_start, normalized_ipa[ipa_start:ipa_end], stress_markers),
+            stress=_stress_for_span(
+                ipa_start,
+                normalized_ipa[ipa_start:ipa_end],
+                stress_markers,
+                all_nuclei,
+            ),
         ))
     return ExtractionResult(tuple(observations), tuple(issues))
