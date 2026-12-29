@@ -58,8 +58,12 @@ def test_non_404_http_error_is_not_suppressed(monkeypatch, tmp_path) -> None:
 
 def test_successful_html_response_is_cached(monkeypatch, tmp_path) -> None:
     html = (
-        '<div class="top-container"><div class="phons_br">'
-        '<span class="phon">/həˈləʊ/</span></div></div>'
+        '<div class="top-container"><div class="webtop">'
+        '<div class="phons_br"><span class="phon">/həˈləʊ/</span></div>'
+        '</div><div class="inflections">'
+        '<div id="hello_inflg_1"><div class="phons_br">'
+        '<span class="phon">/həˈləʊz/</span></div></div>'
+        '</div></div>'
     )
     response = _response(
         200, html,
