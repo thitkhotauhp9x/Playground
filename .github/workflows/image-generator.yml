@@ -31,6 +31,26 @@ on:
           - jpeg
           - webp
         default: png
+      reference_image_url:
+        description: "Optional HTTPS URL of a reference image"
+        required: false
+        type: string
+        default: ""
+      strength:
+        description: "Image-to-image strength (used only with a reference image)"
+        required: false
+        type: choice
+        options:
+          - "0.25"
+          - "0.5"
+          - "0.75"
+          - "1.0"
+        default: "0.5"
+      seed:
+        description: "Optional random seed; leave blank for a random result"
+        required: false
+        type: string
+        default: ""
       inference_steps:
         description: "SD-Turbo inference steps (1–4)"
         required: true
@@ -88,6 +108,9 @@ jobs:
       IMAGE_SIZE: ${{ inputs.size }}
       IMAGE_FORMAT: ${{ inputs.image_format }}
       IMAGE_STEPS: ${{ inputs.inference_steps }}
+      IMAGE_SEED: ${{ inputs.seed }}
+      IMAGE_REFERENCE_URL: ${{ inputs.reference_image_url }}
+      IMAGE_STRENGTH: ${{ inputs.strength }}
       HF_HOME: ${{ github.workspace }}/.cache/huggingface
     steps:
       - uses: actions/checkout@v4
@@ -100,15 +123,52 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.6,<3.0"
           python -m pip install -r requirements-image-generator.txt
+      - name: Download and validate reference image
+        if: env.IMAGE_REFERENCE_URL != ''
+        run: |
+          python - <<'PY'
+          import os
+          from io import BytesIO
+          from pathlib import Path
+          from urllib.parse import urlparse
+          from urllib.request import Request, urlopen
+
+          from PIL import Image
+
+          url = os.environ["IMAGE_REFERENCE_URL"]
+          parsed = urlparse(url)
+          if parsed.scheme != "https" or not parsed.hostname:
+              raise SystemExit("Reference image URL must use HTTPS.")
+          request = Request(url, headers={"User-Agent": "Playground-Image-Generator/1.0"})
+          with urlopen(request, timeout=30) as response:
+              content_type = response.headers.get_content_type()
+              if not content_type.startswith("image/"):
+                  raise SystemExit("URL did not return an image: " + content_type)
+              data = response.read(20 * 1024 * 1024 + 1)
+          if len(data) > 20 * 1024 * 1024:
+              raise SystemExit("Reference image exceeds the 20 MiB limit.")
+          with Image.open(BytesIO(data)) as image:
+              image.verify()
+          Path("reference-image").mkdir(exist_ok=True)
+          Path("reference-image/input").write_bytes(data)
+          PY
       - name: Generate image
         run: |
           mkdir -p output/images
-          python -m app.libs.playground.executors.generate_image \
-            "$IMAGE_PROMPT" \
-            --output "output/images/generated-image.$IMAGE_FORMAT" \
-            --size "$IMAGE_SIZE" \
-            --format "$IMAGE_FORMAT" \
+          args=(
+            "$IMAGE_PROMPT"
+            --output "output/images/generated-image.$IMAGE_FORMAT"
+            --size "$IMAGE_SIZE"
+            --format "$IMAGE_FORMAT"
             --steps "$IMAGE_STEPS"
+          )
+          if [[ -n "$IMAGE_SEED" ]]; then
+            args+=(--seed "$IMAGE_SEED")
+          fi
+          if [[ -n "$IMAGE_REFERENCE_URL" ]]; then
+            args+=(--image "reference-image/input" --strength "$IMAGE_STRENGTH")
+          fi
+          python -m app.libs.playground.executors.generate_image "${args[@]}"
         env:
           PYTHONPATH: src
       - name: Upload generated image

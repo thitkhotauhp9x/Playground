@@ -45,10 +45,12 @@ IMAGE_MODEL="your-org/your-diffusers-model" \
 - Sizes: 512x512, 768x512, 512x768.
 - Formats: PNG, JPEG, WebP.
 - SD-Turbo inference steps: 1–4 (default 4).
+- Seed: optional integer for repeatable initial noise; omit it for a random seed.
+- Negative prompts are not supported by the default SD-Turbo configuration. Its model card explicitly states that it does not use `negative_prompt` and recommends `guidance_scale=0.0`.
 - Model: --model or IMAGE_MODEL.
 - Device: --device auto|cpu|cuda|mps.
 
-Existing output files are never overwritten. The default SD-Turbo configuration uses a guidance scale of 0 and up to four inference steps. Different models may require model-specific generation settings.
+Existing output files are never overwritten. The default SD-Turbo configuration uses a guidance scale of 0 and up to four inference steps. Different models may require model-specific generation settings. A supplied seed makes the initial random noise reproducible, but exact pixel-identical output is not guaranteed across different hardware, library versions, or numerical backends.
 
 ## CI
 
