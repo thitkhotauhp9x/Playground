@@ -5,7 +5,9 @@ services:
       dockerfile: Dockerfile.image-generator
     image: playground-image-generator:local
     environment:
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY}
+      IMAGE_MODEL: ${IMAGE_MODEL:-stabilityai/sd-turbo}
+      HF_HOME: /models
     volumes:
       - ./output/images:/workspace/output
+      - ./models/huggingface:/models
     working_dir: /workspace
