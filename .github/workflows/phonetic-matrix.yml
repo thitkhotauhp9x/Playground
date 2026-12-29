@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 90
     env:
       OXFORD_CACHE_ENABLED: "1"
+      OXFORD_MIN_REQUEST_INTERVAL: "0.25"
       OXFORD_CACHE_PATH: data/cache/oxford_cache.db
       OXFORD_CACHE_SNAPSHOT_PATH: data/cache/oxford_cache.snapshot.db
       PYTHONUNBUFFERED: "1"
