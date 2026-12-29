@@ -4,6 +4,7 @@ from typing import Literal
 
 Stress = Literal["primary", "secondary", "unstressed", "unknown"]
 
+
 @dataclass(frozen=True, slots=True)
 class MatrixObservation:
     """One aligned spelling occurrence and its IPA realization."""
@@ -19,6 +20,7 @@ class MatrixObservation:
     variant_index: int = 0
     stress: Stress = "unknown"
 
+
 @dataclass(frozen=True, slots=True)
 class ExtractionIssue:
     """A regex occurrence that cannot be assigned to a complete alignment span."""
@@ -27,11 +29,13 @@ class ExtractionIssue:
     end: int
     reason: str
 
+
 @dataclass(frozen=True, slots=True)
 class ExtractionResult:
     """All observations and issues produced for one pronunciation variant."""
     observations: tuple[MatrixObservation, ...]
     issues: tuple[ExtractionIssue, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class MatrixCell:
@@ -39,6 +43,7 @@ class MatrixCell:
     grapheme: str
     phoneme: str
     tier: Literal["P", "U"]
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +55,7 @@ class ClassifiedObservation:
     tier: Literal["P", "U"]
 
 
+
 @dataclass(frozen=True, slots=True)
 class UnclassifiedObservation:
     """An observation that has no exact configured matrix cell."""
@@ -57,11 +63,13 @@ class UnclassifiedObservation:
     reason: str
 
 
+
 @dataclass(frozen=True, slots=True)
 class ClassificationResult:
     """Classified and unclassified observations; neither category is discarded."""
     classified: tuple[ClassifiedObservation, ...]
     unclassified: tuple[UnclassifiedObservation, ...]
+
 
 
 @dataclass(frozen=True, slots=True)
