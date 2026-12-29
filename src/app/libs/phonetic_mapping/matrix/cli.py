@@ -5,7 +5,6 @@ import argparse
 import csv
 from dataclasses import asdict
 import json
-import os
 from pathlib import Path
 from typing import Any
 
