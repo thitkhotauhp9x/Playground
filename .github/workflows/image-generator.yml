@@ -13,6 +13,14 @@ on:
         description: "Describe the image you want to generate"
         required: true
         type: string
+      model:
+        description: "Diffusion model"
+        required: true
+        type: choice
+        options:
+          - sd-turbo
+          - sdxl
+        default: sd-turbo
       size:
         description: "Image dimensions"
         required: true
@@ -21,6 +29,9 @@ on:
           - 512x512
           - 768x512
           - 512x768
+          - 1024x1024
+          - 1024x768
+          - 768x1024
         default: 512x512
       image_format:
         description: "Output image format"
@@ -52,7 +63,7 @@ on:
         type: string
         default: ""
       inference_steps:
-        description: "SD-Turbo inference steps (1–4)"
+        description: "SD-Turbo: 1–4; SDXL: 1–50 (recommended starting point: 20–30)"
         required: true
         type: choice
         options:
@@ -60,6 +71,11 @@ on:
           - "2"
           - "3"
           - "4"
+          - "20"
+          - "25"
+          - "30"
+          - "40"
+          - "50"
         default: "4"
 
 permissions:
@@ -104,6 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      IMAGE_MODEL: ${{ inputs.model }}
       IMAGE_PROMPT: ${{ inputs.prompt }}
       IMAGE_SIZE: ${{ inputs.size }}
       IMAGE_FORMAT: ${{ inputs.image_format }}
@@ -161,6 +178,7 @@ jobs:
             --size "$IMAGE_SIZE"
             --format "$IMAGE_FORMAT"
             --steps "$IMAGE_STEPS"
+            --model "$IMAGE_MODEL"
           )
           if [[ -n "$IMAGE_SEED" ]]; then
             args+=(--seed "$IMAGE_SEED")
