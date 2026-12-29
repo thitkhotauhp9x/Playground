@@ -32,3 +32,54 @@ class ExtractionResult:
     """All observations and issues produced for one pronunciation variant."""
     observations: tuple[MatrixObservation, ...]
     issues: tuple[ExtractionIssue, ...]
+
+@dataclass(frozen=True, slots=True)
+class MatrixCell:
+    """A configured cell in the 6 × 9 spelling-to-phoneme matrix."""
+    grapheme: str
+    phoneme: str
+    tier: Literal["P", "U"]
+
+
+@dataclass(frozen=True, slots=True)
+class ClassifiedObservation:
+    """An observation assigned to one matrix coordinate."""
+    observation: MatrixObservation
+    row: int
+    column: int
+    tier: Literal["P", "U"]
+
+
+@dataclass(frozen=True, slots=True)
+class UnclassifiedObservation:
+    """An observation that has no exact configured matrix cell."""
+    observation: MatrixObservation
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class ClassificationResult:
+    """Classified and unclassified observations; neither category is discarded."""
+    classified: tuple[ClassifiedObservation, ...]
+    unclassified: tuple[UnclassifiedObservation, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class MatrixDefinition:
+    """Matrix layout. None marks an invalid or unused position.
+
+    Cell definitions must be transcribed from the approved source matrix.
+    """
+    cells: tuple[tuple[MatrixCell | None, ...], ...]
+
+    def __post_init__(self) -> None:
+        if len(self.cells) != 6:
+            raise ValueError("Matrix must contain exactly 6 rows")
+        if any(len(row) != 9 for row in self.cells):
+            raise ValueError("Every matrix row must contain exactly 9 columns")
+        defined = [cell for row in self.cells for cell in row if cell is not None]
+        if len(defined) != 51:
+            raise ValueError("Matrix must contain exactly 51 defined cells")
+        keys = [(cell.grapheme.casefold(), cell.phoneme) for cell in defined]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Matrix contains duplicate grapheme–phoneme cells")
