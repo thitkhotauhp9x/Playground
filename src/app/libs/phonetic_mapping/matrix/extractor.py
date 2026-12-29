@@ -12,6 +12,7 @@ _VOWEL = re.compile(
     r"i|ɪ|ʌ|æ|ʊ|u|ɒ|e|ə"
 )
 
+
 def _normalize_with_stress(ipa: str) -> tuple[str, tuple[tuple[int, str], ...]]:
     """Mirror normalize_ipa while retaining stress-marker offsets."""
     normalized: list[str] = []
@@ -26,6 +27,7 @@ def _normalize_with_stress(ipa: str) -> tuple[str, tuple[tuple[int, str], ...]]:
         else:
             normalized.append(char)
     return "".join(normalized), tuple(markers)
+
 
 def _stress_for_span(
     ipa_start: int,
@@ -48,6 +50,7 @@ def _stress_for_span(
     if "secondary" in applicable:
         return "secondary"
     return "unstressed"
+
 
 def extract_observations(
     word: str,
