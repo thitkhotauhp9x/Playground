@@ -44,6 +44,7 @@ class ToyValidator:
 
 def test_dfs_orders_children_by_evaluator_and_uses_validator():
     """DFS nên thử lối được chấm điểm cao trước và phải nhờ trọng tài xác nhận."""
+    # search: bộ tìm kiếm DFS được lắp với Generator, Evaluator và Validator giả.
     search = DepthFirstSearch(
         generator=ToyGenerator(),
         evaluator=ToyEvaluator(),
@@ -51,6 +52,7 @@ def test_dfs_orders_children_by_evaluator_and_uses_validator():
         is_terminal=lambda state: len(state.path) == 1,
         state_key=lambda state: "/".join(state.path),
     )
+    # result: báo cáo cho biết DFS tìm thấy đường đi nào và đã tạo bao nhiêu nút.
     result = search.solve(problem=None, initial_state=ToyState(()))
     assert result.solved
     assert result.solution is not None
