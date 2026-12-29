@@ -29,7 +29,7 @@ def _ipa_options(label: str, dialect: Dialect) -> tuple[str, ...]:
 
     markers = [
         (match.start(), match.group(1))
-        for match in re.finditer(r"\\((GB|US)\\)", label)
+        for match in re.finditer(r"\((GB|US)\)", label)
     ]
     selected = []
     for match in matches:
