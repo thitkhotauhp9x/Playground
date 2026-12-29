@@ -23,6 +23,7 @@ class DSPyStateEvaluator:
             except ImportError as error:
                 raise RuntimeError("DSPy is required for this evaluator") from error
 
+            # Signature: mô tả cho AI biết cần nhận dữ liệu nào và trả lời gì.
             class EvaluateGame24State(dspy.Signature):
                 """Dặn AI chấm mức độ hứa hẹn của một tình trạng 24 Game."""
 
@@ -33,6 +34,7 @@ class DSPyStateEvaluator:
                 )
                 rationale: str = dspy.OutputField(desc="Concise reason for the heuristic score.")
 
+            # predictor: bộ gọi mô hình AI theo bản mô tả Signature ở trên.
             predictor = dspy.Predict(EvaluateGame24State)
         self.predictor = predictor
 
@@ -42,11 +44,13 @@ class DSPyStateEvaluator:
         Điểm 1 không có nghĩa là đã tìm ra đáp án. Nó chỉ có nghĩa AI muốn
         thử nhánh này sớm hơn. Validator vẫn phải tự kiểm tra kết quả cuối cùng.
         """
+        # prediction: câu trả lời AI, gồm điểm score và lời giải thích rationale.
         prediction = self.predictor(
             target=str(problem.target),
             remaining_values=state.display(),
         )
         try:
+            # score: điểm AI trả về, chuyển sang số thực để xử lý thống nhất.
             score = float(prediction.score)
         except (AttributeError, TypeError, ValueError) as error:
             raise ValueError("DSPy evaluator must return a numeric score") from error
