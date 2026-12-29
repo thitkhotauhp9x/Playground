@@ -1,0 +1,55 @@
+# Local raster image generator
+
+This tool performs image synthesis locally with Hugging Face Diffusers and a model downloaded to the local machine. It does **not** call OpenAI Images API or require an API key. The default model is stabilityai/sd-turbo; set IMAGE_MODEL or pass --model to use another compatible Diffusers text-to-image model.
+
+## Requirements
+
+- Python 3.13 or newer supported by the selected PyTorch/Diffusers wheels.
+- Sufficient RAM and disk space for PyTorch and model weights.
+- The first run needs internet access to download model weights. Subsequent runs use the local Hugging Face cache.
+- On Apple Silicon, run natively on macOS to use PyTorch MPS acceleration. Docker Desktop runs a Linux container and does not expose Apple's MPS backend; the provided Docker image therefore uses CPU-only PyTorch.
+
+## Run natively on macOS (recommended for Apple Silicon)
+
+```bash
+poetry install
+poetry run pip install -r requirements-image-generator.txt
+poetry run python -m app.libs.playground.executors.generate_image \
+  "A watercolor illustration of a red panda reading under a tree" \
+  --output output/images/red-panda.png --size 512x512 --format png
+```
+
+The CLI automatically selects CUDA, Apple MPS, or CPU when available. Override this with --device auto|cuda|mps|cpu.
+
+## Run with Docker (CPU)
+
+```bash
+docker compose -f docker-compose.image-generator.yml build
+docker compose -f docker-compose.image-generator.yml run --rm image-generator \
+  "A watercolor illustration of a red panda reading under a tree" \
+  --output /workspace/output/red-panda.png
+```
+
+The model cache is persisted under models/huggingface; generated images are written to output/images. Docker uses CPU inference. Model weights are downloaded on the first run, not during image build.
+
+To select another compatible model:
+
+```bash
+IMAGE_MODEL="your-org/your-diffusers-model" \
+  docker compose -f docker-compose.image-generator.yml run --rm image-generator \
+  "A red panda in a forest" --output /workspace/output/red-panda.png
+```
+
+## Options
+
+- Sizes: 512x512, 768x512, 512x768.
+- Formats: PNG, JPEG, WebP.
+- SD-Turbo inference steps: 1–4 (default 4).
+- Model: --model or IMAGE_MODEL.
+- Device: --device auto|cpu|cuda|mps.
+
+Existing output files are never overwritten. The default SD-Turbo configuration uses a guidance scale of 0 and up to four inference steps. Different models may require model-specific generation settings.
+
+## CI
+
+GitHub Actions runs unit tests with a mocked local pipeline, builds the CPU Docker image without downloading model weights, and validates the Compose configuration. CI does not need an API key or perform paid inference.
