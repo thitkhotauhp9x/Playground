@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: phonetic-matrix-\${{ github.ref }}
+  group: phonetic-matrix-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -54,8 +54,8 @@ jobs:
 
       - name: Validate run parameters
         env:
-          MAX_WORDS: \${{ inputs.max_words }}
-          MAX_WORKERS: \${{ inputs.max_workers }}
+          MAX_WORDS: ${{ inputs.max_words }}
+          MAX_WORKERS: ${{ inputs.max_workers }}
         run: |
           if ! [[ "$MAX_WORDS" =~ ^[0-9]+$ ]] || [ "$MAX_WORDS" -lt 1 ] || [ "$MAX_WORDS" -gt 5000 ]; then
             echo "::error::max_words must be an integer between 1 and 5000."
@@ -70,7 +70,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: data/cache/oxford_cache.snapshot.db
-          key: ubuntu-python-3.14-oxford-cache-v1-\${{ github.run_id }}-\${{ github.run_attempt }}
+          key: ubuntu-python-3.14-oxford-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             ubuntu-python-3.14-oxford-cache-v1-
 
@@ -88,9 +88,9 @@ jobs:
 
       - name: Run bounded Oxford corpus lookup and build matrix
         env:
-          MAX_WORDS: \${{ inputs.max_words }}
-          MAX_WORKERS: \${{ inputs.max_workers }}
-          DIALECT: \${{ inputs.dialect }}
+          MAX_WORDS: ${{ inputs.max_words }}
+          MAX_WORKERS: ${{ inputs.max_workers }}
+          DIALECT: ${{ inputs.dialect }}
         run: |
           poetry run python -m app.libs.phonetic_mapping.matrix.cli \
             --input output/csv/american_oxford_5000.csv \
@@ -100,18 +100,18 @@ jobs:
             --output-dir artifacts/phonetic-matrix
 
       - name: Save updated Oxford SQLite cache snapshot
-        if: \${{ always() && hashFiles('data/cache/oxford_cache.snapshot.db') != '' }}
+        if: ${{ always() && hashFiles('data/cache/oxford_cache.snapshot.db') != '' }}
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
           path: data/cache/oxford_cache.snapshot.db
-          key: ubuntu-python-3.14-oxford-cache-v1-\${{ github.run_id }}-\${{ github.run_attempt }}
+          key: ubuntu-python-3.14-oxford-cache-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload matrix artifacts
-        if: \${{ always() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: phonetic-matrix-\${{ inputs.dialect }}-\${{ inputs.max_words }}-words
+          name: phonetic-matrix-${{ inputs.dialect }}-${{ inputs.max_words }}-words
           path: artifacts/phonetic-matrix/
           if-no-files-found: warn
           retention-days: 30
