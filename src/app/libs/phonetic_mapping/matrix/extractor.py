@@ -39,7 +39,7 @@ def _stress_for_span(
     applicable = []
     for marker_offset, level in markers:
         next_nucleus = next((nucleus for nucleus in nuclei if nucleus >= marker_offset), None)
-        if next_nucleus is not None and next_nucleus < ipa_start + len(phoneme):
+        if next_nucleus is not None and ipa_start <= next_nucleus < ipa_start + len(phoneme):
             applicable.append(level)
     if "primary" in applicable:
         return "primary"
