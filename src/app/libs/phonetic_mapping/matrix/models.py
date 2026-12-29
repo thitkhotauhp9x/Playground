@@ -25,11 +25,21 @@ class MatrixObservation:
 
 @dataclass(frozen=True, slots=True)
 class ExtractionIssue:
-    """A regex occurrence that cannot be assigned to a complete alignment span."""
+    """A variant-specific regex occurrence that needs extraction review.
+
+    variant_index is zero-based and identifies the IPA variant on the source
+    MappingResult. alignment_segments contains the ordered spelling/IPA
+    pairs overlapping this issue, so diagnostics can be audited without
+    reconstructing the alignment from another artifact.
+    """
     word: str
     start: int
     end: int
     reason: str
+    variant_index: int = 0
+    ipa: str = ""
+    grapheme: str = ""
+    alignment_segments: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
