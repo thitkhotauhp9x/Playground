@@ -2,8 +2,9 @@
 from typing import Protocol, Sequence, TypeVar
 
 from .evaluation import BaseEvaluation
+from .state import HashableState
 
-StateT = TypeVar("StateT")
+StateT = TypeVar("StateT", bound=HashableState)
 ProblemT = TypeVar("ProblemT")
 
 
