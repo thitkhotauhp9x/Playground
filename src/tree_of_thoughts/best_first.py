@@ -5,6 +5,7 @@ import itertools
 import math
 from typing import Any, Generic, Sequence, TypeVar
 
+from .base_candidate import BaseCandidate
 from .candidate_generator import CandidateGenerator
 from .evaluation import Evaluation
 from .node_status import NodeStatus
@@ -157,7 +158,9 @@ class GlobalBestFirstSearch(Generic[StateT]):
 
         return None
 
-    def _generate_candidates(self, state: StateT, problem: Any) -> list[Any]:
+    def _generate_candidates(
+        self, state: StateT, problem: Any
+    ) -> list[BaseCandidate[StateT]]:
         candidates = self.generator.generate(state, problem)
         self._expansions += 1
         return candidates
@@ -195,11 +198,13 @@ class GlobalBestFirstSearch(Generic[StateT]):
             and not self._frontier.is_empty()
         )
 
-    def _unique_candidate_states(self, candidates: Sequence[Any]) -> list[StateT]:
+    def _unique_candidate_states(
+        self, candidates: Sequence[BaseCandidate[StateT]]
+    ) -> list[StateT]:
         unique: list[StateT] = []
         seen: set[Any] = set()
         for candidate in candidates:
-            state = getattr(candidate, "state", candidate)
+            state = candidate.state
             key = self.state_key(state)
             if key not in seen:
                 seen.add(key)
