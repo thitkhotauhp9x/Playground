@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable, Hashable, Sequence
+from collections.abc import Sequence
 from typing import Generic, TypeVar
 
 from .base_candidate import BaseCandidate
@@ -16,8 +16,9 @@ from .search_limits import SearchLimits
 from .search_result import SearchResult
 from .state_evaluator import StateEvaluator
 from .state_verifier import StateVerifier
+from .state import HashableState
 
-StateT = TypeVar("StateT")
+StateT = TypeVar("StateT", bound=HashableState)
 ProblemT = TypeVar("ProblemT")
 
 
@@ -30,13 +31,11 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         evaluator: StateEvaluator[StateT, ProblemT],
         verifier: StateVerifier[StateT, ProblemT],
         limits: SearchLimits | None = None,
-        state_key: Callable[[StateT], Hashable] | None = None,
     ) -> None:
         self.generator = generator
         self.evaluator = evaluator
         self.verifier = verifier
         self.limits = limits or SearchLimits()
-        self.state_key = state_key or (lambda state: repr(state))
         self.reasoning: ReasoningGraph[StateT] = ReasoningGraph()
 
     @staticmethod
@@ -140,9 +139,8 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         depth = self.reasoning.get_depth(node_id)
         self._expansions += 1
         candidates = self.generator.generate(state, problem)
-        states = self._unique_candidate_states(candidates)
-        states = self._filter_path_cycles(node_id, states)
-        if not states:
+        candidates = self._filter_path_cycles(node_id, candidates)
+        if not candidates:
             self._mark_dead_end(node_id)
             return None
 
@@ -150,8 +148,9 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         if remaining <= 0:
             return self._stop_at_node_limit(node_id)
 
-        truncated = len(states) > remaining
-        states = states[:remaining]
+        truncated = len(candidates) > remaining
+        candidates = set(list(candidates)[:remaining])
+        states = [candidate.state for candidate in candidates]
         evaluations = self._evaluate_candidates(states, problem)
         self._schedule_candidates(node_id, states, evaluations, depth + 1)
         self._complete_expansion(node_id)
@@ -195,19 +194,6 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
             and not self._frontier.is_empty()
         )
 
-    def _unique_candidate_states(
-        self, candidates: Sequence[BaseCandidate[StateT]]
-    ) -> list[StateT]:
-        unique: list[StateT] = []
-        seen: set[Hashable] = set()
-        for candidate in candidates:
-            state = candidate.state
-            key = self.state_key(state)
-            if key not in seen:
-                seen.add(key)
-                unique.append(state)
-        return unique
-
     def _schedule_candidates(
         self,
         parent_id: str,
@@ -224,25 +210,25 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
             self._frontier.push(node_id, score)
 
     def _filter_path_cycles(
-        self, parent_id: str, states: Sequence[StateT]
-    ) -> list[StateT]:
-        path_state_keys = self._path_state_keys(parent_id)
-        return [
-            state
-            for state in states
-            if self.state_key(state) not in path_state_keys
-        ]
+        self, parent_id: str, candidates: set[BaseCandidate[StateT]]
+    ) -> set[BaseCandidate[StateT]]:
+        path_states = self._path_states(parent_id)
+        return {
+            candidate
+            for candidate in candidates
+            if candidate.state not in path_states
+        }
 
-    def _path_state_keys(self, node_id: str) -> set[Hashable]:
-        path_keys: set[Hashable] = set()
+    def _path_states(self, node_id: str) -> set[StateT]:
+        path_states: set[StateT] = set()
         current: str | None = node_id
 
         while current is not None:
             state = self.reasoning.graph.nodes[current]["state"]
-            path_keys.add(self.state_key(state))
+            path_states.add(state)
             current = self._parent_node_id(current)
 
-        return path_keys
+        return path_states
 
     def _build_result(
         self,
