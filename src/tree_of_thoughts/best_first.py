@@ -259,47 +259,65 @@ class GlobalBestFirstSearch(Generic[StateT]):
     def _expand_node(
         self, node_id: str, state: StateT, depth: int, problem: Any
     ) -> SearchResult[StateT] | None:
-        candidates = self.generator.generate(state, problem)
-        self._expansions += 1
-
-        if not candidates:
-            self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
-            self._refresh_ancestors(node_id)
-            return None
-
+        candidates = self._generate_candidates(state, problem)
         states = self._unique_candidate_states(candidates)
         if not states:
-            self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
-            self._refresh_ancestors(node_id)
+            self._mark_dead_end(node_id)
             return None
 
-        remaining = self.limits.max_nodes - self.reasoning.graph.number_of_nodes()
+        remaining = self._remaining_node_capacity()
         if remaining <= 0:
-            self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
-            self._mark_pending_limit()
-            return self._build_result("max_nodes")
+            return self._stop_at_node_limit(node_id)
 
         truncated = len(states) > remaining
         states = states[:remaining]
+        evaluations = self._evaluate_candidates(states, problem)
+        self._schedule_candidates(node_id, states, evaluations, depth + 1)
+        self._complete_expansion(node_id)
+
+        if truncated or self._node_limit_blocks_pending_nodes():
+            self._mark_pending_limit()
+            return self._build_result("max_nodes")
+
+        return None
+
+    def _generate_candidates(self, state: StateT, problem: Any) -> list[Any]:
+        candidates = self.generator.generate(state, problem)
+        self._expansions += 1
+        return candidates
+
+    def _mark_dead_end(self, node_id: str) -> None:
+        self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
+        self._refresh_ancestors(node_id)
+
+    def _remaining_node_capacity(self) -> int:
+        return self.limits.max_nodes - self.reasoning.graph.number_of_nodes()
+
+    def _stop_at_node_limit(self, node_id: str) -> SearchResult[StateT]:
+        self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
+        self._mark_pending_limit()
+        return self._build_result("max_nodes")
+
+    def _evaluate_candidates(
+        self, states: Sequence[StateT], problem: Any
+    ) -> Sequence[Evaluation]:
         evaluations = self.evaluator.evaluate(states, problem)
         if len(evaluations) != len(states):
             raise ValueError(
                 "Evaluator must return exactly one evaluation per candidate "
                 f"({len(evaluations)} != {len(states)})."
             )
+        return evaluations
 
-        self._schedule_candidates(node_id, states, evaluations, depth + 1)
+    def _complete_expansion(self, node_id: str) -> None:
         self.reasoning.set_status(node_id, NodeStatus.EXPANDED)
         self._refresh_ancestors(node_id)
 
-        if truncated or (
+    def _node_limit_blocks_pending_nodes(self) -> bool:
+        return (
             self.reasoning.graph.number_of_nodes() >= self.limits.max_nodes
             and not self._frontier.is_empty()
-        ):
-            self._mark_pending_limit()
-            return self._build_result("max_nodes")
-
-        return None
+        )
 
     def _unique_candidate_states(self, candidates: Sequence[Any]) -> list[StateT]:
         unique: list[StateT] = []
