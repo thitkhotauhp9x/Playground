@@ -135,6 +135,7 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
     def _expand_node(
         self, node_id: str, state: StateT, depth: int, problem: ProblemT
     ) -> SearchResult[StateT] | None:
+        self._expansions += 1
         candidates = self._generate_candidates(state, problem)
         states = self._unique_candidate_states(candidates)
         if not states:
@@ -160,9 +161,7 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
     def _generate_candidates(
         self, state: StateT, problem: ProblemT
     ) -> list[BaseCandidate[StateT]]:
-        candidates = self.generator.generate(state, problem)
-        self._expansions += 1
-        return candidates
+        return self.generator.generate(state, problem)
 
     def _mark_dead_end(self, node_id: str) -> None:
         self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
