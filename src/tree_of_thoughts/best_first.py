@@ -10,11 +10,59 @@ import itertools
 import math
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Generic, Protocol, TypeVar
+from typing import Any, Generic, Protocol, Sequence, TypeVar
 
-import networkx as nx
 
 StateT = TypeVar("StateT")
+EvaluationT = TypeVar("EvaluationT")
+
+
+class Evaluation(Protocol):
+    score: float
+
+
+class _NodeView:
+    def __init__(self, graph: "_DirectedGraph") -> None:
+        self._graph = graph
+
+    def __getitem__(self, node_id: str) -> dict[str, Any]:
+        return self._graph._nodes[node_id]
+
+    def __call__(self, data: bool = False) -> list[Any]:
+        if data:
+            return list(self._graph._nodes.items())
+        return list(self._graph._nodes)
+
+
+class _DirectedGraph:
+    """Small directed-graph surface used by the reasoning graph."""
+
+    def __init__(self) -> None:
+        self._nodes: dict[str, dict[str, Any]] = {}
+        self._children: dict[str, list[str]] = {}
+        self._parents: dict[str, list[str]] = {}
+        self.nodes = _NodeView(self)
+
+    def add_node(self, node_id: str, **attrs: Any) -> None:
+        self._nodes.setdefault(node_id, {}).update(attrs)
+        self._children.setdefault(node_id, [])
+        self._parents.setdefault(node_id, [])
+
+    def add_edge(self, parent: str, child: str) -> None:
+        self._children[parent].append(child)
+        self._parents[child].append(parent)
+
+    def successors(self, node_id: str) -> list[str]:
+        return list(self._children[node_id])
+
+    def predecessors(self, node_id: str) -> list[str]:
+        return list(self._parents[node_id])
+
+    def number_of_nodes(self) -> int:
+        return len(self._nodes)
+
+    def __contains__(self, node_id: object) -> bool:
+        return node_id in self._nodes
 
 
 class NodeStatus(str, Enum):
@@ -33,7 +81,7 @@ class CandidateGenerator(Protocol[StateT]):
 
 
 class StateEvaluator(Protocol[StateT]):
-    def evaluate(self, state: StateT, problem: Any) -> Any: ...
+    def evaluate(\n        self, states: Sequence[StateT], problem: Any\n    ) -> Sequence[Evaluation]: ...
 
 
 class StateVerifier(Protocol[StateT]):
@@ -54,7 +102,7 @@ class SearchLimits:
 @dataclass(frozen=True, slots=True)
 class SearchResult(Generic[StateT]):
     solution: StateT | None
-    graph: nx.DiGraph
+    graph: _DirectedGraph
     success: bool
     solution_node: str | None
     expansions: int
@@ -99,7 +147,7 @@ class ReasoningGraph:
     """Stores all explored and pending states, including failed alternatives."""
 
     def __init__(self) -> None:
-        self.graph = nx.DiGraph()
+        self.graph = _DirectedGraph()
 
     def add_root(self, state: Any) -> None:
         self.graph.add_node(
@@ -176,10 +224,6 @@ class GlobalBestFirstSearch(Generic[StateT]):
         expansions = 0
 
         while not frontier.is_empty():
-            if expansions >= self.limits.max_expansions:
-                self._mark_pending_limit(frontier)
-                return SearchResult(None, graph, False, None, expansions, "max_expansions")
-
             node_id = frontier.pop_best()
             node = graph.nodes[node_id]
             state = node["state"]
@@ -199,6 +243,11 @@ class GlobalBestFirstSearch(Generic[StateT]):
                 self.reasoning.set_status(node_id, NodeStatus.EXHAUSTED)
                 self._refresh_ancestors(node_id)
                 continue
+
+            if expansions >= self.limits.max_expansions:
+                self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
+                self._mark_pending_limit(frontier)
+                return SearchResult(None, graph, False, None, expansions, "max_expansions")
 
             if graph.number_of_nodes() >= self.limits.max_nodes:
                 self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
@@ -227,7 +276,12 @@ class GlobalBestFirstSearch(Generic[StateT]):
                 continue
 
             remaining = self.limits.max_nodes - graph.number_of_nodes()
-            if len(unique) > remaining:
+            truncated_by_node_limit = len(unique) > remaining
+            if remaining <= 0:
+                self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
+                self._mark_pending_limit(frontier)
+                return SearchResult(None, graph, False, None, expansions, "max_nodes")
+            if truncated_by_node_limit:
                 unique = unique[:remaining]
 
             evaluations = self.evaluator.evaluate(unique, problem)
@@ -256,10 +310,12 @@ class GlobalBestFirstSearch(Generic[StateT]):
             self.reasoning.set_status(node_id, NodeStatus.EXPANDED)
             self._refresh_ancestors(node_id)
 
-            if len(unique) < len(states) or graph.number_of_nodes() >= self.limits.max_nodes:
-                if graph.number_of_nodes() >= self.limits.max_nodes and not frontier.is_empty():
-                    self._mark_pending_limit(frontier)
-                    return SearchResult(None, graph, False, None, expansions, "max_nodes")
+            if truncated_by_node_limit:
+                self._mark_pending_limit(frontier)
+                return SearchResult(None, graph, False, None, expansions, "max_nodes")
+            if graph.number_of_nodes() >= self.limits.max_nodes and not frontier.is_empty():
+                self._mark_pending_limit(frontier)
+                return SearchResult(None, graph, False, None, expansions, "max_nodes")
 
         return SearchResult(None, graph, False, None, expansions, "frontier_exhausted")
 

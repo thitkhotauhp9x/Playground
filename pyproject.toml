@@ -47,7 +47,7 @@ markers = [
 addopts = "-m 'not integration and not smoke'"
 
 [tool.poetry]
-packages = [{include = "app", from = "src"}]
+packages = [\n    {include = "app", from = "src"},\n    {include = "tree_of_thoughts", from = "src"},\n]
 
 [tool.ruff]
 line-length = 100
