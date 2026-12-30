@@ -368,28 +368,36 @@ class GlobalBestFirstSearch(Generic[StateT]):
         )
 
     def _refresh_ancestors(self, node_id: str) -> None:
+        current = node_id
+        while (parent_id := self._parent_node_id(current)) is not None:
+            if not self._can_exhaust_parent(parent_id):
+                return
+
+            self.reasoning.set_status(parent_id, NodeStatus.EXHAUSTED)
+            current = parent_id
+
+    def _parent_node_id(self, node_id: str) -> str | None:
+        return next(iter(self.reasoning.graph.predecessors(node_id)), None)
+
+    def _can_exhaust_parent(self, node_id: str) -> bool:
         graph = self.reasoning.graph
-        terminal = {
+        return (
+            graph.nodes[node_id]["status"] == NodeStatus.EXPANDED.value
+            and self._all_children_terminal(node_id)
+        )
+
+    def _all_children_terminal(self, node_id: str) -> bool:
+        graph = self.reasoning.graph
+        terminal_statuses = {
             NodeStatus.FAILED.value,
             NodeStatus.DEAD_END.value,
             NodeStatus.EXHAUSTED.value,
         }
-        current = node_id
-        while current != "root":
-            parents = list(graph.predecessors(current))
-            if not parents:
-                return
-            parent = parents[0]
-            children = list(graph.successors(parent))
-            if (
-                children
-                and all(graph.nodes[child]["status"] in terminal for child in children)
-                and graph.nodes[parent]["status"] == NodeStatus.EXPANDED.value
-            ):
-                self.reasoning.set_status(parent, NodeStatus.EXHAUSTED)
-                current = parent
-                continue
-            return
+        children = graph.successors(node_id)
+        return any(graph.successors(node_id)) and all(
+            graph.nodes[child]["status"] in terminal_statuses
+            for child in children
+        )
 
     def _mark_pending_limit(self) -> None:
         graph = self.reasoning.graph
