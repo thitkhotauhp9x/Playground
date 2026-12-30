@@ -81,7 +81,9 @@ class CandidateGenerator(Protocol[StateT]):
 
 
 class StateEvaluator(Protocol[StateT]):
-    def evaluate(\n        self, states: Sequence[StateT], problem: Any\n    ) -> Sequence[Evaluation]: ...
+    def evaluate(
+        self, states: Sequence[StateT], problem: Any
+    ) -> Sequence[Evaluation]: ...
 
 
 class StateVerifier(Protocol[StateT]):
