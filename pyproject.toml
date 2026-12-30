@@ -37,6 +37,7 @@ dependencies = [
     "dependency-injector (>=4.49.1,<5.0.0)",
     "docker (>=7.2.0,<8.0.0)",
     "regex (>=2026.11.9,<2027.0.0)",
+    "networkx (>=3.6,<4.0)",
 ]
 
 [tool.pytest.ini_options]
@@ -47,7 +48,10 @@ markers = [
 addopts = "-m 'not integration and not smoke'"
 
 [tool.poetry]
-packages = [{include = "app", from = "src"}]
+packages = [
+    {include = "app", from = "src"},
+    {include = "tree_of_thoughts", from = "src"},
+]
 
 [tool.ruff]
 line-length = 100
