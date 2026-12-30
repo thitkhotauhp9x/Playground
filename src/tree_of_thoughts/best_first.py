@@ -393,8 +393,8 @@ class GlobalBestFirstSearch(Generic[StateT]):
             NodeStatus.DEAD_END.value,
             NodeStatus.EXHAUSTED.value,
         }
-        children = graph.successors(node_id)
-        return any(graph.successors(node_id)) and all(
+        children = list(graph.successors(node_id))
+        return bool(children) and all(
             graph.nodes[child]["status"] in terminal_statuses
             for child in children
         )
