@@ -1,5 +1,3 @@
-from dataclasses import dataclass
-
 import pytest
 
 from tree_of_thoughts.base_candidate import BaseCandidate
