@@ -1,0 +1,7 @@
+# Local inference runtime; model weights download on first run.
+torch>=2.6,<3.0
+diffusers>=0.35,<1.0
+transformers>=4.50,<6.0
+accelerate>=1.2,<2.0
+safetensors>=0.5,<1.0
+Pillow>=11,<14
