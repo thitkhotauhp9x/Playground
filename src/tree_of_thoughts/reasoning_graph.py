@@ -1,0 +1,41 @@
+"""Graph storage and status operations for explored states."""
+import networkx as nx
+from typing import Any
+from .node_status import NodeStatus
+
+class ReasoningGraph:
+    """Stores all explored and pending states, including failed alternatives."""
+
+    def __init__(self) -> None:
+        self.graph = nx.DiGraph()
+
+    def add_root(self, state: Any) -> None:
+        self.graph.add_node(
+            "root", state=state, score=0.0, depth=0,
+            status=NodeStatus.PENDING.value, label="Root",
+        )
+
+    def add_child(
+        self, node_id: str, parent_id: str, state: Any, score: float, depth: int
+    ) -> None:
+        self.graph.add_node(
+            node_id, state=state, score=score, depth=depth,
+            status=NodeStatus.PENDING.value, label=str(state)[:80],
+        )
+        self.graph.add_edge(parent_id, node_id)
+
+    def set_status(self, node_id: str, status: NodeStatus) -> None:
+        self.graph.nodes[node_id]["status"] = status.value
+
+    def get_reasoning_path(self, node_id: str) -> list[Any]:
+        if node_id not in self.graph:
+            raise KeyError(f"Unknown node: {node_id}")
+        path: list[Any] = []
+        current = node_id
+        while current != "root":
+            path.append(self.graph.nodes[current]["state"])
+            parents = list(self.graph.predecessors(current))
+            if len(parents) != 1:
+                raise ValueError(f"Expected exactly one parent for {current!r}.")
+            current = parents[0]
+        return list(reversed(path))
