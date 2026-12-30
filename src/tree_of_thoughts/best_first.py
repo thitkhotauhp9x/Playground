@@ -171,113 +171,155 @@ class GlobalBestFirstSearch(Generic[StateT]):
         return score
 
     def search(self, initial_state: StateT, problem: Any) -> SearchResult[StateT]:
+        self._initialize_search(initial_state)
+
+        while not self._frontier.is_empty():
+            node_id = self._frontier.pop_best()
+            result = self._process_node(node_id, problem)
+            if result is not None:
+                return result
+
+        return self._build_result("frontier_exhausted")
+
+    def _initialize_search(self, initial_state: StateT) -> None:
         self.reasoning = ReasoningGraph()
-        graph = self.reasoning.graph
-        frontier = PriorityQueue()
-        counter = itertools.count(1)
         self.reasoning.add_root(initial_state)
-        frontier.push("root", 0.0)
+        self._frontier = PriorityQueue()
+        self._frontier.push("root", 0.0)
+        self._node_ids = itertools.count(1)
+        self._scheduled_states = {self.state_key(initial_state)}
+        self._expansions = 0
 
-        # Keep state identity separate from node identity: repeated states reached
-        # by different paths are preserved in the graph but expanded only once.
-        scheduled_states = {self.state_key(initial_state)}
-        expansions = 0
+    def _process_node(
+        self, node_id: str, problem: Any
+    ) -> SearchResult[StateT] | None:
+        node = self.reasoning.graph.nodes[node_id]
+        state = node["state"]
+        depth = node["depth"]
+        self.reasoning.set_status(node_id, NodeStatus.RUNNING)
 
-        while not frontier.is_empty():
-            node_id = frontier.pop_best()
-            node = graph.nodes[node_id]
-            state = node["state"]
-            depth = node["depth"]
-            self.reasoning.set_status(node_id, NodeStatus.RUNNING)
+        verification = self.verifier.verify(state, problem)
+        if verification is True:
+            self.reasoning.set_status(node_id, NodeStatus.SUCCEEDED)
+            return self._build_result("solution_found", state, node_id)
 
-            verification = self.verifier.verify(state, problem)
-            if verification is True:
-                self.reasoning.set_status(node_id, NodeStatus.SUCCEEDED)
-                return SearchResult(state, graph, True, node_id, expansions, "solution_found")
-            if verification is False:
-                self.reasoning.set_status(node_id, NodeStatus.FAILED)
-                self._refresh_ancestors(node_id)
-                continue
-
-            if depth >= self.limits.max_depth:
-                self.reasoning.set_status(node_id, NodeStatus.EXHAUSTED)
-                self._refresh_ancestors(node_id)
-                continue
-
-            if expansions >= self.limits.max_expansions:
-                self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
-                self._mark_pending_limit(frontier)
-                return SearchResult(None, graph, False, None, expansions, "max_expansions")
-
-            if graph.number_of_nodes() >= self.limits.max_nodes:
-                self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
-                self._mark_pending_limit(frontier)
-                return SearchResult(None, graph, False, None, expansions, "max_nodes")
-
-            candidates = self.generator.generate(state, problem)
-            expansions += 1
-            if not candidates:
-                self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
-                self._refresh_ancestors(node_id)
-                continue
-
-            states = [getattr(candidate, "state", candidate) for candidate in candidates]
-            unique: list[StateT] = []
-            local_seen: set[Any] = set()
-            for child_state in states:
-                key = self.state_key(child_state)
-                if key not in local_seen:
-                    local_seen.add(key)
-                    unique.append(child_state)
-
-            if not unique:
-                self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
-                self._refresh_ancestors(node_id)
-                continue
-
-            remaining = self.limits.max_nodes - graph.number_of_nodes()
-            truncated_by_node_limit = len(unique) > remaining
-            if remaining <= 0:
-                self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
-                self._mark_pending_limit(frontier)
-                return SearchResult(None, graph, False, None, expansions, "max_nodes")
-            if truncated_by_node_limit:
-                unique = unique[:remaining]
-
-            evaluations = self.evaluator.evaluate(unique, problem)
-            if len(evaluations) != len(unique):
-                raise ValueError(
-                    "Evaluator must return exactly one evaluation per candidate "
-                    f"({len(evaluations)} != {len(unique)})."
-                )
-
-            for child_state, evaluation in zip(unique, evaluations):
-                score = self._score(evaluation)
-                child_id = f"n{next(counter)}"
-                child_depth = depth + 1
-                self.reasoning.add_child(
-                    child_id, node_id, child_state, score, child_depth
-                )
-                key = self.state_key(child_state)
-                if key not in scheduled_states:
-                    scheduled_states.add(key)
-                    frontier.push(child_id, score)
-                else:
-                    # Duplicate states are retained for provenance but are not
-                    # needlessly evaluated again through another path.
-                    self.reasoning.set_status(child_id, NodeStatus.EXHAUSTED)
-
-            self.reasoning.set_status(node_id, NodeStatus.EXPANDED)
+        if verification is False:
+            self.reasoning.set_status(node_id, NodeStatus.FAILED)
             self._refresh_ancestors(node_id)
+            return None
 
-            if truncated_by_node_limit:
-                self._mark_pending_limit(frontier)
-                return SearchResult(None, graph, False, None, expansions, "max_nodes")
-            if graph.number_of_nodes() >= self.limits.max_nodes and not frontier.is_empty():
-                self._mark_pending_limit(frontier)
-                return SearchResult(None, graph, False, None, expansions, "max_nodes")
+        if depth >= self.limits.max_depth:
+            self.reasoning.set_status(node_id, NodeStatus.EXHAUSTED)
+            self._refresh_ancestors(node_id)
+            return None
 
-        return SearchResult(None, graph, False, None, expansions, "frontier_exhausted")
+        limit_reason = self._limit_reason()
+        if limit_reason is not None:
+            self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
+            self._mark_pending_limit()
+            return self._build_result(limit_reason)
+
+        return self._expand_node(node_id, state, depth, problem)
+
+    def _limit_reason(self) -> str | None:
+        if self._expansions >= self.limits.max_expansions:
+            return "max_expansions"
+        if self.reasoning.graph.number_of_nodes() >= self.limits.max_nodes:
+            return "max_nodes"
+        return None
+
+    def _expand_node(
+        self, node_id: str, state: StateT, depth: int, problem: Any
+    ) -> SearchResult[StateT] | None:
+        candidates = self.generator.generate(state, problem)
+        self._expansions += 1
+
+        if not candidates:
+            self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
+            self._refresh_ancestors(node_id)
+            return None
+
+        states = self._unique_candidate_states(candidates)
+        if not states:
+            self.reasoning.set_status(node_id, NodeStatus.DEAD_END)
+            self._refresh_ancestors(node_id)
+            return None
+
+        remaining = self.limits.max_nodes - self.reasoning.graph.number_of_nodes()
+        if remaining <= 0:
+            self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
+            self._mark_pending_limit()
+            return self._build_result("max_nodes")
+
+        truncated = len(states) > remaining
+        states = states[:remaining]
+        evaluations = self.evaluator.evaluate(states, problem)
+        if len(evaluations) != len(states):
+            raise ValueError(
+                "Evaluator must return exactly one evaluation per candidate "
+                f"({len(evaluations)} != {len(states)})."
+            )
+
+        self._schedule_candidates(node_id, states, evaluations, depth + 1)
+        self.reasoning.set_status(node_id, NodeStatus.EXPANDED)
+        self._refresh_ancestors(node_id)
+
+        if truncated or (
+            self.reasoning.graph.number_of_nodes() >= self.limits.max_nodes
+            and not self._frontier.is_empty()
+        ):
+            self._mark_pending_limit()
+            return self._build_result("max_nodes")
+
+        return None
+
+    def _unique_candidate_states(self, candidates: Sequence[Any]) -> list[StateT]:
+        unique: list[StateT] = []
+        seen: set[Any] = set()
+        for candidate in candidates:
+            state = getattr(candidate, "state", candidate)
+            key = self.state_key(state)
+            if key not in seen:
+                seen.add(key)
+                unique.append(state)
+        return unique
+
+    def _schedule_candidates(
+        self,
+        parent_id: str,
+        states: Sequence[StateT],
+        evaluations: Sequence[Evaluation],
+        depth: int,
+    ) -> None:
+        for state, evaluation in zip(states, evaluations):
+            score = self._score(evaluation)
+            node_id = f"n{next(self._node_ids)}"
+            self.reasoning.add_child(
+                node_id, parent_id, state, score, depth
+            )
+
+            key = self.state_key(state)
+            if key in self._scheduled_states:
+                self.reasoning.set_status(node_id, NodeStatus.EXHAUSTED)
+                continue
+
+            self._scheduled_states.add(key)
+            self._frontier.push(node_id, score)
+
+    def _build_result(
+        self,
+        reason: str,
+        solution: StateT | None = None,
+        solution_node: str | None = None,
+    ) -> SearchResult[StateT]:
+        return SearchResult(
+            solution=solution,
+            graph=self.reasoning.graph,
+            success=solution_node is not None,
+            solution_node=solution_node,
+            expansions=self._expansions,
+            reason=reason,
+        )
 
     def _refresh_ancestors(self, node_id: str) -> None:
         graph = self.reasoning.graph
@@ -292,18 +334,20 @@ class GlobalBestFirstSearch(Generic[StateT]):
             if not parents:
                 return
             parent = parents[0]
-            parent_status = graph.nodes[parent]["status"]
             children = list(graph.successors(parent))
-            if children and all(graph.nodes[child]["status"] in terminal for child in children):
-                if parent_status == NodeStatus.EXPANDED.value:
-                    self.reasoning.set_status(parent, NodeStatus.EXHAUSTED)
-                    current = parent
-                    continue
+            if (
+                children
+                and all(graph.nodes[child]["status"] in terminal for child in children)
+                and graph.nodes[parent]["status"] == NodeStatus.EXPANDED.value
+            ):
+                self.reasoning.set_status(parent, NodeStatus.EXHAUSTED)
+                current = parent
+                continue
             return
 
-    def _mark_pending_limit(self, frontier: PriorityQueue) -> None:
+    def _mark_pending_limit(self) -> None:
         graph = self.reasoning.graph
-        while not frontier.is_empty():
-            node_id = frontier.pop_best()
+        while not self._frontier.is_empty():
+            node_id = self._frontier.pop_best()
             if graph.nodes[node_id]["status"] == NodeStatus.PENDING.value:
                 self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
