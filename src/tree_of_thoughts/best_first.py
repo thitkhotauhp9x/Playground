@@ -79,11 +79,13 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         self.reasoning.set_status(node_id, NodeStatus.RUNNING)
 
         verification = self._verify_node(node_id, state, problem)
-        if verification is not None:
-            if verification:
-                return self._build_result("solution_found", state, node_id)
+        if verification is True:
+            return self._build_result("solution_found", state, node_id)
+
+        if verification is False:
             return None
 
+        # verification is None: continue processing the node.
         if self._exhaust_node_at_max_depth(node_id, depth):
             return None
 
