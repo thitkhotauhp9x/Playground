@@ -193,6 +193,12 @@ class GlobalBestFirstSearch(Generic[StateT]):
     def _process_node(
         self, node_id: str, problem: Any
     ) -> SearchResult[StateT] | None:
+        """Verify a queued node, then expand it when it remains eligible.
+
+        A True verification returns a successful result; False rejects the
+        node; None means verification is inconclusive and search may continue.
+        Depth and global limits are checked before candidate expansion.
+        """
         node = self.reasoning.graph.nodes[node_id]
         state = node["state"]
         depth = node["depth"]
