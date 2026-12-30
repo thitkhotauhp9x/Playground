@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import itertools
 import math
-from typing import Any, Generic, Sequence, TypeVar
+from collections.abc import Callable, Hashable, Sequence
+from typing import Generic, TypeVar
 
 from .base_candidate import BaseCandidate
 from .candidate_generator import CandidateGenerator
@@ -17,24 +18,26 @@ from .state_evaluator import StateEvaluator
 from .state_verifier import StateVerifier
 
 StateT = TypeVar("StateT")
+ProblemT = TypeVar("ProblemT")
 
-class GlobalBestFirstSearch(Generic[StateT]):
+
+class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
     """Expand the globally highest-scoring pending state until verified or exhausted."""
 
     def __init__(
         self,
-        generator: CandidateGenerator[StateT],
-        evaluator: StateEvaluator[StateT],
-        verifier: StateVerifier[StateT],
+        generator: CandidateGenerator[StateT, ProblemT],
+        evaluator: StateEvaluator[StateT, ProblemT],
+        verifier: StateVerifier[StateT, ProblemT],
         limits: SearchLimits | None = None,
-        state_key: Any | None = None,
+        state_key: Callable[[StateT], Hashable] | None = None,
     ) -> None:
         self.generator = generator
         self.evaluator = evaluator
         self.verifier = verifier
         self.limits = limits or SearchLimits()
         self.state_key = state_key or (lambda state: repr(state))
-        self.reasoning = ReasoningGraph()
+        self.reasoning: ReasoningGraph[StateT] = ReasoningGraph()
 
     @staticmethod
     def _score(evaluation: BaseEvaluation) -> float:
@@ -43,7 +46,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
             raise ValueError(f"Evaluator returned a non-finite score: {score!r}")
         return score
 
-    def search(self, initial_state: StateT, problem: Any) -> SearchResult[StateT]:
+    def search(self, initial_state: StateT, problem: ProblemT) -> SearchResult[StateT]:
         self._initialize_search(initial_state)
 
         while not self._frontier.is_empty():
@@ -60,11 +63,11 @@ class GlobalBestFirstSearch(Generic[StateT]):
         self._frontier = PriorityQueue()
         self._frontier.push("root", 0.0)
         self._node_ids = itertools.count(1)
-        self._scheduled_states = {self.state_key(initial_state)}
+        self._scheduled_states: set[Hashable] = {self.state_key(initial_state)}
         self._expansions = 0
 
     def _process_node(
-        self, node_id: str, problem: Any
+        self, node_id: str, problem: ProblemT
     ) -> SearchResult[StateT] | None:
         """Verify a queued node, then expand it when it remains eligible.
 
@@ -93,7 +96,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
         return self._expand_node(node_id, state, depth, problem)
 
     def _verify_node(
-        self, node_id: str, state: StateT, problem: Any
+        self, node_id: str, state: StateT, problem: ProblemT
     ) -> bool | None:
         verification = self.verifier.verify(state, problem)
         if verification is True:
@@ -130,7 +133,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
         return None
 
     def _expand_node(
-        self, node_id: str, state: StateT, depth: int, problem: Any
+        self, node_id: str, state: StateT, depth: int, problem: ProblemT
     ) -> SearchResult[StateT] | None:
         candidates = self._generate_candidates(state, problem)
         states = self._unique_candidate_states(candidates)
@@ -155,7 +158,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
         return None
 
     def _generate_candidates(
-        self, state: StateT, problem: Any
+        self, state: StateT, problem: ProblemT
     ) -> list[BaseCandidate[StateT]]:
         candidates = self.generator.generate(state, problem)
         self._expansions += 1
@@ -174,7 +177,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
         return self._build_result("max_nodes")
 
     def _evaluate_candidates(
-        self, states: Sequence[StateT], problem: Any
+        self, states: Sequence[StateT], problem: ProblemT
     ) -> Sequence[BaseEvaluation]:
         evaluations = self.evaluator.evaluate(states, problem)
         if len(evaluations) != len(states):
@@ -198,7 +201,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
         self, candidates: Sequence[BaseCandidate[StateT]]
     ) -> list[StateT]:
         unique: list[StateT] = []
-        seen: set[Any] = set()
+        seen: set[Hashable] = set()
         for candidate in candidates:
             state = candidate.state
             key = self.state_key(state)
@@ -211,7 +214,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
         self,
         parent_id: str,
         states: Sequence[StateT],
-        evaluations: Sequence[Evaluation],
+        evaluations: Sequence[BaseEvaluation],
         depth: int,
     ) -> None:
         for state, evaluation in zip(states, evaluations):
