@@ -198,28 +198,50 @@ class GlobalBestFirstSearch(Generic[StateT]):
         depth = node["depth"]
         self.reasoning.set_status(node_id, NodeStatus.RUNNING)
 
+        verification = self._verify_node(node_id, state, problem)
+        if verification is not None:
+            if verification:
+                return self._build_result("solution_found", state, node_id)
+            return None
+
+        if self._exhaust_node_at_max_depth(node_id, depth):
+            return None
+
+        result = self._stop_if_limited(node_id)
+        if result is not None:
+            return result
+
+        return self._expand_node(node_id, state, depth, problem)
+
+    def _verify_node(
+        self, node_id: str, state: StateT, problem: Any
+    ) -> bool | None:
         verification = self.verifier.verify(state, problem)
         if verification is True:
             self.reasoning.set_status(node_id, NodeStatus.SUCCEEDED)
-            return self._build_result("solution_found", state, node_id)
-
-        if verification is False:
+        elif verification is False:
             self.reasoning.set_status(node_id, NodeStatus.FAILED)
             self._refresh_ancestors(node_id)
+        return verification
+
+    def _exhaust_node_at_max_depth(self, node_id: str, depth: int) -> bool:
+        if depth < self.limits.max_depth:
+            return False
+
+        self.reasoning.set_status(node_id, NodeStatus.EXHAUSTED)
+        self._refresh_ancestors(node_id)
+        return True
+
+    def _stop_if_limited(
+        self, node_id: str
+    ) -> SearchResult[StateT] | None:
+        reason = self._limit_reason()
+        if reason is None:
             return None
 
-        if depth >= self.limits.max_depth:
-            self.reasoning.set_status(node_id, NodeStatus.EXHAUSTED)
-            self._refresh_ancestors(node_id)
-            return None
-
-        limit_reason = self._limit_reason()
-        if limit_reason is not None:
-            self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
-            self._mark_pending_limit()
-            return self._build_result(limit_reason)
-
-        return self._expand_node(node_id, state, depth, problem)
+        self.reasoning.set_status(node_id, NodeStatus.LIMIT_REACHED)
+        self._mark_pending_limit()
+        return self._build_result(reason)
 
     def _limit_reason(self) -> str | None:
         if self._expansions >= self.limits.max_expansions:
