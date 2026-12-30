@@ -29,6 +29,18 @@ class ReasoningGraph(Generic[StateT]):
         )
         self.graph.add_edge(parent_id, node_id)
 
+    def get_node(self, node_id: str) -> StateT:
+        """Return the state stored in a reasoning node."""
+        if node_id not in self.graph:
+            raise KeyError(f"Unknown node: {node_id}")
+        return self.graph.nodes[node_id]["state"]
+
+    def get_depth(self, node_id: str) -> int:
+        """Return the depth of a reasoning node."""
+        if node_id not in self.graph:
+            raise KeyError(f"Unknown node: {node_id}")
+        return self.graph.nodes[node_id]["depth"]
+
     def set_status(self, node_id: str, status: NodeStatus) -> None:
         self.graph.nodes[node_id]["status"] = status.value
 
