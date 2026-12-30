@@ -41,7 +41,6 @@ jobs:
       - name: Install project and development dependencies
         run: poetry install --with dev --no-interaction --no-ansi
 
-
       - name: Install HTML report plugin
         run: poetry run pip install pytest-html
 
