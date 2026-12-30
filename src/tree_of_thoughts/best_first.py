@@ -8,6 +8,8 @@ from __future__ import annotations
 import heapq
 import itertools
 import math
+
+import networkx as nx
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Generic, Protocol, Sequence, TypeVar
@@ -19,50 +21,6 @@ EvaluationT = TypeVar("EvaluationT")
 
 class Evaluation(Protocol):
     score: float
-
-
-class _NodeView:
-    def __init__(self, graph: "_DirectedGraph") -> None:
-        self._graph = graph
-
-    def __getitem__(self, node_id: str) -> dict[str, Any]:
-        return self._graph._nodes[node_id]
-
-    def __call__(self, data: bool = False) -> list[Any]:
-        if data:
-            return list(self._graph._nodes.items())
-        return list(self._graph._nodes)
-
-
-class _DirectedGraph:
-    """Small directed-graph surface used by the reasoning graph."""
-
-    def __init__(self) -> None:
-        self._nodes: dict[str, dict[str, Any]] = {}
-        self._children: dict[str, list[str]] = {}
-        self._parents: dict[str, list[str]] = {}
-        self.nodes = _NodeView(self)
-
-    def add_node(self, node_id: str, **attrs: Any) -> None:
-        self._nodes.setdefault(node_id, {}).update(attrs)
-        self._children.setdefault(node_id, [])
-        self._parents.setdefault(node_id, [])
-
-    def add_edge(self, parent: str, child: str) -> None:
-        self._children[parent].append(child)
-        self._parents[child].append(parent)
-
-    def successors(self, node_id: str) -> list[str]:
-        return list(self._children[node_id])
-
-    def predecessors(self, node_id: str) -> list[str]:
-        return list(self._parents[node_id])
-
-    def number_of_nodes(self) -> int:
-        return len(self._nodes)
-
-    def __contains__(self, node_id: object) -> bool:
-        return node_id in self._nodes
 
 
 class NodeStatus(str, Enum):
@@ -104,7 +62,7 @@ class SearchLimits:
 @dataclass(frozen=True, slots=True)
 class SearchResult(Generic[StateT]):
     solution: StateT | None
-    graph: _DirectedGraph
+    graph: nx.DiGraph
     success: bool
     solution_node: str | None
     expansions: int
@@ -149,7 +107,7 @@ class ReasoningGraph:
     """Stores all explored and pending states, including failed alternatives."""
 
     def __init__(self) -> None:
-        self.graph = _DirectedGraph()
+        self.graph = nx.DiGraph()
 
     def add_root(self, state: Any) -> None:
         self.graph.add_node(

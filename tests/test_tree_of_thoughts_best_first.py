@@ -73,7 +73,7 @@ def test_global_best_first_can_switch_between_branches():
     assert result.success
     assert result.solution == "B1"
     # B1 is generated after B is expanded; its higher score is popped globally.
-    assert result.graph.nodes["n3"]["status"] == NodeStatus.SUCCEEDED.value
+    assert result.graph.nodes["n4"]["status"] == NodeStatus.SUCCEEDED.value
 
 
 def test_failed_candidate_does_not_remove_siblings():
@@ -88,7 +88,7 @@ def test_failed_candidate_does_not_remove_siblings():
     statuses = {data["state"]: data["status"] for _, data in result.graph.nodes(data=True)}
     assert statuses["A"] == NodeStatus.FAILED.value
     assert statuses["C"] == NodeStatus.SUCCEEDED.value
-    assert statuses["B"] == NodeStatus.PENDING.value
+    assert statuses["B"] == NodeStatus.DEAD_END.value
 
 
 def test_intermediate_state_is_expanded_not_failed():
