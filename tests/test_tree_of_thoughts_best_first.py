@@ -15,7 +15,7 @@ class MappingGenerator:
         self.children = children
 
     def generate(self, state, problem):
-        return [BaseCandidate(child) for child in self.children.get(state, [])]
+        return {BaseCandidate(child) for child in self.children.get(state, [])}
 
 
 class MappingEvaluator:
