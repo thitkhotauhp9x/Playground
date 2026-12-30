@@ -74,9 +74,8 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         node; None means verification is inconclusive and search may continue.
         Depth and global limits are checked before candidate expansion.
         """
-        node = self.reasoning.graph.nodes[node_id]
-        state = node["state"]
-        depth = node["depth"]
+        state = self.reasoning.get_node(node_id)
+        depth = self.reasoning.get_depth(node_id)
         self.reasoning.set_status(node_id, NodeStatus.RUNNING)
 
         verification = self._verify_node(node_id, state, problem)
