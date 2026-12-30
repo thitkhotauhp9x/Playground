@@ -74,30 +74,30 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         node; None means verification is inconclusive and search may continue.
         Depth and global limits are checked before candidate expansion.
         """
-        state = self.reasoning.get_node(node_id)
-        depth = self.reasoning.get_depth(node_id)
         self.reasoning.set_status(node_id, NodeStatus.RUNNING)
 
-        verification = self._verify_node(node_id, state, problem)
+        verification = self._verify_node(node_id, problem)
         if verification is True:
-            return self._build_result("solution_found", state, node_id)
+            solution = self.reasoning.get_node(node_id)
+            return self._build_result("solution_found", solution, node_id)
 
         if verification is False:
             return None
 
         # verification is None: continue processing the node.
-        if self._exhaust_node_at_max_depth(node_id, depth):
+        if self._exhaust_node_at_max_depth(node_id):
             return None
 
         result = self._stop_if_limited(node_id)
         if result is not None:
             return result
 
-        return self._expand_node(node_id, state, depth, problem)
+        return self._expand_node(node_id, problem)
 
     def _verify_node(
-        self, node_id: str, state: StateT, problem: ProblemT
+        self, node_id: str, problem: ProblemT
     ) -> bool | None:
+        state = self.reasoning.get_node(node_id)
         verification = self.verifier.verify(state, problem)
         if verification is True:
             self.reasoning.set_status(node_id, NodeStatus.SUCCEEDED)
@@ -106,7 +106,8 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
             self._refresh_ancestors(node_id)
         return verification
 
-    def _exhaust_node_at_max_depth(self, node_id: str, depth: int) -> bool:
+    def _exhaust_node_at_max_depth(self, node_id: str) -> bool:
+        depth = self.reasoning.get_depth(node_id)
         if depth < self.limits.max_depth:
             return False
 
@@ -133,8 +134,10 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         return None
 
     def _expand_node(
-        self, node_id: str, state: StateT, depth: int, problem: ProblemT
+        self, node_id: str, problem: ProblemT
     ) -> SearchResult[StateT] | None:
+        state = self.reasoning.get_node(node_id)
+        depth = self.reasoning.get_depth(node_id)
         self._expansions += 1
         candidates = self.generator.generate(state, problem)
         states = self._unique_candidate_states(candidates)
