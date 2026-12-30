@@ -2,6 +2,8 @@ from dataclasses import dataclass
 
 import pytest
 
+from tree_of_thoughts.base_candidate import BaseCandidate
+from tree_of_thoughts.evaluation import BaseEvaluation
 from tree_of_thoughts.best_first import (
     GlobalBestFirstSearch,
     NodeStatus,
@@ -10,17 +12,12 @@ from tree_of_thoughts.best_first import (
 )
 
 
-@dataclass(frozen=True)
-class Evaluation:
-    score: float
-
-
 class MappingGenerator:
     def __init__(self, children):
         self.children = children
 
     def generate(self, state, problem):
-        return self.children.get(state, [])
+        return [BaseCandidate(child) for child in self.children.get(state, [])]
 
 
 class MappingEvaluator:
@@ -28,7 +25,7 @@ class MappingEvaluator:
         self.scores = scores
 
     def evaluate(self, states, problem):
-        return [Evaluation(self.scores[state]) for state in states]
+        return [BaseEvaluation(self.scores[state]) for state in states]
 
 
 class SetVerifier:
@@ -184,20 +181,30 @@ def test_reasoning_path_contains_parent_chain():
     assert search.reasoning.get_reasoning_path("n2") == ["A", "A1"]
 
 
-def test_duplicate_states_are_not_expanded_twice_but_keep_edges():
+def test_same_state_on_different_paths_is_explored_independently():
     search = make_search(
-        {"root": ["A", "B"], "A": ["X"], "B": ["X"]},
+        {"root": ["A", "B"], "A": ["X"], "B": ["X"], "X": []},
         {"A": 0.9, "B": 0.8, "X": 0.7},
-        answers={"X"},
     )
     result = search.search("root", None)
-    assert result.success
     x_nodes = [
-        (node_id, data) for node_id, data in result.graph.nodes(data=True)
+        data for _, data in result.graph.nodes(data=True)
         if data.get("state") == "X"
     ]
     assert len(x_nodes) == 2
-    assert sum(data["status"] == NodeStatus.SUCCEEDED.value for _, data in x_nodes) == 1
+    assert all(data["status"] == NodeStatus.DEAD_END.value for data in x_nodes)
+
+
+def test_state_already_on_current_path_is_not_scheduled():
+    search = make_search(
+        {"root": ["A"], "A": ["root"]},
+        {"A": 0.9, "root": 0.8},
+    )
+    result = search.search("root", None)
+    assert result.graph.number_of_nodes() == 2
+    assert result.graph.nodes["n1"]["state"] == "A"
+    assert result.graph.nodes["n1"]["status"] == NodeStatus.DEAD_END.value
+    assert result.reason == "frontier_exhausted"
 
 
 def test_search_resets_graph_between_runs():
