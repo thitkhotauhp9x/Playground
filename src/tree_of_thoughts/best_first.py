@@ -137,6 +137,7 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         self._expansions += 1
         candidates = self.generator.generate(state, problem)
         states = self._unique_candidate_states(candidates)
+        states = self._filter_path_cycles(node_id, states)
         if not states:
             self._mark_dead_end(node_id)
             return None
@@ -148,13 +149,7 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         truncated = len(states) > remaining
         states = states[:remaining]
         evaluations = self._evaluate_candidates(states, problem)
-        scheduled = self._schedule_candidates(
-            node_id, states, evaluations, depth + 1
-        )
-        if scheduled == 0:
-            self._mark_dead_end(node_id)
-            return None
-
+        self._schedule_candidates(node_id, states, evaluations, depth + 1)
         self._complete_expansion(node_id)
 
         if truncated or self._node_limit_blocks_pending_nodes():
@@ -215,24 +210,24 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         states: Sequence[StateT],
         evaluations: Sequence[BaseEvaluation],
         depth: int,
-    ) -> int:
-        path_state_keys = self._path_state_keys(parent_id)
-        scheduled = 0
-
+    ) -> None:
         for state, evaluation in zip(states, evaluations):
-            key = self.state_key(state)
-            if key in path_state_keys:
-                continue
-
             score = self._score(evaluation)
             node_id = f"n{next(self._node_ids)}"
             self.reasoning.add_child(
                 node_id, parent_id, state, score, depth
             )
             self._frontier.push(node_id, score)
-            scheduled += 1
 
-        return scheduled
+    def _filter_path_cycles(
+        self, parent_id: str, states: Sequence[StateT]
+    ) -> list[StateT]:
+        path_state_keys = self._path_state_keys(parent_id)
+        return [
+            state
+            for state in states
+            if self.state_key(state) not in path_state_keys
+        ]
 
     def _path_state_keys(self, node_id: str) -> set[Hashable]:
         path_keys: set[Hashable] = set()
