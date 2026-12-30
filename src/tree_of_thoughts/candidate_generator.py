@@ -2,12 +2,13 @@
 from typing import Protocol, TypeVar
 
 from .base_candidate import BaseCandidate
+from .state import HashableState
 
-StateT = TypeVar("StateT")
+StateT = TypeVar("StateT", bound=HashableState)
 ProblemT = TypeVar("ProblemT")
 
 
 class CandidateGenerator(Protocol[StateT, ProblemT]):
     def generate(
         self, state: StateT, problem: ProblemT
-    ) -> list[BaseCandidate[StateT]]: ...
+    ) -> set[BaseCandidate[StateT]]: ...
