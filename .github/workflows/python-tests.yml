@@ -38,8 +38,18 @@ jobs:
       - name: Install Poetry
         run: python -m pip install "poetry==2.4.1"
 
+      - name: Resolve Poetry dependencies
+        run: poetry lock --no-interaction --no-ansi
+
       - name: Install project and development dependencies
         run: poetry install --with dev --no-interaction --no-ansi
+
+      - name: Export resolved lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-poetry-lock
+          path: poetry.lock
+          retention-days: 1
 
       - name: Install HTML report plugin
         run: poetry run pip install pytest-html
