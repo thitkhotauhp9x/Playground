@@ -14,15 +14,21 @@ _VOWEL = re.compile(
 
 
 def _normalize_with_stress(ipa: str) -> tuple[str, tuple[tuple[int, str], ...]]:
-    """Mirror normalize_ipa while retaining stress-marker offsets."""
+    """Mirror normalize_ipa while retaining stress-marker offsets.
+
+    Oxford parenthesized material is optional (for example, the /r/ in
+    /ə(r)/). Remove the complete optional segment before calculating offsets,
+    exactly as normalize_ipa does for the mapper.
+    """
+    source = re.sub(r"\([^()]*\)", "", ipa.lower().replace("ɡ", "g"))
     normalized: list[str] = []
     markers: list[tuple[int, str]] = []
-    for char in ipa.lower().replace("ɡ", "g"):
+    for char in source:
         if char == "ˈ":
             markers.append((len(normalized), "primary"))
         elif char == "ˌ":
             markers.append((len(normalized), "secondary"))
-        elif char in "/[]() ":
+        elif char in "/[] ":
             continue
         else:
             normalized.append(char)
@@ -80,11 +86,23 @@ def extract_observations(
 
     if spelling_cursor != len(spelling):
         return ExtractionResult((), (
-            ExtractionIssue(word, 0, len(spelling), "Alignment does not cover the spelling"),
+            ExtractionIssue(
+                word, 0, len(spelling), "Alignment does not cover the spelling",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling,
+                alignment_segments=tuple(alignment),
+            ),
         ))
     if ipa_cursor != len(normalized_ipa):
         return ExtractionResult((), (
-            ExtractionIssue(word, 0, len(spelling), "Alignment does not cover normalized IPA"),
+            ExtractionIssue(
+                word, 0, len(spelling), "Alignment does not cover normalized IPA",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling,
+                alignment_segments=tuple(alignment),
+            ),
         ))
 
     all_nuclei = tuple(match.start() for match in _VOWEL.finditer(normalized_ipa))
@@ -101,16 +119,45 @@ def extract_observations(
             or covered[-1][1] != end
             or any(left[1] != right[0] for left, right in zip(covered, covered[1:]))
         ):
+            # The letter u in qu belongs to the consonant grapheme "qu", not
+            # to a following vowel-pattern match such as "ui" or "ua".
+            overlaps_qu = any(
+                span[4].casefold() == "qu"
+                and span[0] < end
+                and span[1] > start
+                for span in spans
+            )
+            if overlaps_qu:
+                continue
             issues.append(ExtractionIssue(
                 word, start, end,
                 "Regex match does not align to complete grapheme boundaries",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling[start:end],
+                alignment_segments=tuple(alignment),
+                matched_segments=tuple(
+                    (span[4], span[5])
+                    for span in spans
+                    if span[0] < end and span[1] > start
+                ),
             ))
             continue
 
         ipa_start, ipa_end = covered[0][2], covered[-1][3]
         phoneme = "".join(span[5] for span in covered)
         if not phoneme:
-            issues.append(ExtractionIssue(word, start, end, "Matched grapheme is silent"))
+            issues.append(ExtractionIssue(
+                word,
+                start,
+                end,
+                "Matched grapheme is silent",
+                variant_index=variant_index,
+                ipa=ipa,
+                grapheme=spelling[start:end],
+                alignment_segments=tuple(alignment),
+                matched_segments=tuple((span[4], span[5]) for span in covered),
+            ))
             continue
 
         observations.append(MatrixObservation(

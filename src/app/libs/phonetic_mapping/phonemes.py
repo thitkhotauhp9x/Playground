@@ -18,13 +18,15 @@ _IPA_PATTERN = re.compile(
 
 
 def normalize_ipa(phonetic: str) -> str:
-    """Normalize case and remove common delimiters and stress markers.
+    """Normalize Oxford-style IPA notation for non-rhotic BrE alignment.
 
-    This retains the engine's current supported-symbol behavior. Expanding IPA
-    coverage and rejecting unknown symbols are intentionally separate changes.
+    Parenthesized IPA segments denote optional pronunciation material in
+    Oxford entries (for example, the optional /r/ in /ə(r)/). Omit the entire
+    optional segment rather than making its contents mandatory.
     """
     normalized = phonetic.lower().replace("ɡ", "g")
-    for marker in ("/", "[", "]", "(", ")", "ˈ", "ˌ", " "):
+    normalized = re.sub(r"\([^()]*\)", "", normalized)
+    for marker in ("/", "[", "]", "ˈ", "ˌ", " "):
         normalized = normalized.replace(marker, "")
     return normalized
 
