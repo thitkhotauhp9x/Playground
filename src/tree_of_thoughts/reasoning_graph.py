@@ -4,8 +4,9 @@ from typing import Generic, TypeVar
 import networkx as nx
 
 from .node_status import NodeStatus
+from .state import HashableState
 
-StateT = TypeVar("StateT")
+StateT = TypeVar("StateT", bound=HashableState)
 
 
 class ReasoningGraph(Generic[StateT]):
