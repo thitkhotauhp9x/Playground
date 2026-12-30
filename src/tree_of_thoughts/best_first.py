@@ -63,7 +63,6 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         self._frontier = PriorityQueue()
         self._frontier.push("root", 0.0)
         self._node_ids = itertools.count(1)
-        self._scheduled_states: set[Hashable] = {self.state_key(initial_state)}
         self._expansions = 0
 
     def _process_node(
@@ -149,7 +148,13 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         truncated = len(states) > remaining
         states = states[:remaining]
         evaluations = self._evaluate_candidates(states, problem)
-        self._schedule_candidates(node_id, states, evaluations, depth + 1)
+        scheduled = self._schedule_candidates(
+            node_id, states, evaluations, depth + 1
+        )
+        if scheduled == 0:
+            self._mark_dead_end(node_id)
+            return None
+
         self._complete_expansion(node_id)
 
         if truncated or self._node_limit_blocks_pending_nodes():
@@ -210,21 +215,35 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         states: Sequence[StateT],
         evaluations: Sequence[BaseEvaluation],
         depth: int,
-    ) -> None:
+    ) -> int:
+        path_state_keys = self._path_state_keys(parent_id)
+        scheduled = 0
+
         for state, evaluation in zip(states, evaluations):
+            key = self.state_key(state)
+            if key in path_state_keys:
+                continue
+
             score = self._score(evaluation)
             node_id = f"n{next(self._node_ids)}"
             self.reasoning.add_child(
                 node_id, parent_id, state, score, depth
             )
-
-            key = self.state_key(state)
-            if key in self._scheduled_states:
-                self.reasoning.set_status(node_id, NodeStatus.EXHAUSTED)
-                continue
-
-            self._scheduled_states.add(key)
             self._frontier.push(node_id, score)
+            scheduled += 1
+
+        return scheduled
+
+    def _path_state_keys(self, node_id: str) -> set[Hashable]:
+        path_keys: set[Hashable] = set()
+        current: str | None = node_id
+
+        while current is not None:
+            state = self.reasoning.graph.nodes[current]["state"]
+            path_keys.add(self.state_key(state))
+            current = self._parent_node_id(current)
+
+        return path_keys
 
     def _build_result(
         self,
