@@ -1,7 +1,9 @@
 """Candidate verification interface."""
 from typing import Protocol, TypeVar
 
-StateT = TypeVar("StateT")
+from .state import HashableState
+
+StateT = TypeVar("StateT", bound=HashableState)
 ProblemT = TypeVar("ProblemT")
 
 
