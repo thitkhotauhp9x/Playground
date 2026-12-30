@@ -148,11 +148,20 @@ class GlobalBestFirstSearch(Generic[StateT, ProblemT]):
         if remaining <= 0:
             return self._stop_at_node_limit(node_id)
 
-        truncated = len(candidates) > remaining
-        candidates = set(list(candidates)[:remaining])
         states = [candidate.state for candidate in candidates]
         evaluations = self._evaluate_candidates(states, problem)
-        self._schedule_candidates(node_id, states, evaluations, depth + 1)
+        ranked = sorted(
+            zip(states, evaluations),
+            key=lambda item: self._score(item[1]),
+            reverse=True,
+        )
+        truncated = len(ranked) > remaining
+        selected = ranked[:remaining]
+        selected_states = [state for state, _ in selected]
+        selected_evaluations = [evaluation for _, evaluation in selected]
+        self._schedule_candidates(
+            node_id, selected_states, selected_evaluations, depth + 1
+        )
         self._complete_expansion(node_id)
 
         if truncated or self._node_limit_blocks_pending_nodes():
