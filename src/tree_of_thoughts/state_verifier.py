@@ -1,7 +1,9 @@
 """Candidate verification interface."""
-from typing import Any, Protocol, TypeVar
+from typing import Protocol, TypeVar
 
 StateT = TypeVar("StateT")
+ProblemT = TypeVar("ProblemT")
 
-class StateVerifier(Protocol[StateT]):
-    def verify(self, state: StateT, problem: Any) -> bool | None: ...
+
+class StateVerifier(Protocol[StateT, ProblemT]):
+    def verify(self, state: StateT, problem: ProblemT) -> bool | None: ...
