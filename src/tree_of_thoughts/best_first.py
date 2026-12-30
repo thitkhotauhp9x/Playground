@@ -1,145 +1,21 @@
-"""Global Best-First Search for Tree of Thoughts.
-
-The evaluator ranks pending states; only the verifier decides whether a
-candidate is a solution. Failed candidates remain in the graph for inspection.
-"""
+"""Global best-first search orchestration."""
 from __future__ import annotations
 
-import heapq
 import itertools
 import math
+from typing import Any, Generic, Sequence, TypeVar
 
-import networkx as nx
-from dataclasses import dataclass, field
-from enum import Enum
-from typing import Any, Generic, Protocol, Sequence, TypeVar
-
+from .candidate_generator import CandidateGenerator
+from .evaluation import Evaluation
+from .node_status import NodeStatus
+from .priority_queue import PriorityQueue
+from .reasoning_graph import ReasoningGraph
+from .search_limits import SearchLimits
+from .search_result import SearchResult
+from .state_evaluator import StateEvaluator
+from .state_verifier import StateVerifier
 
 StateT = TypeVar("StateT")
-EvaluationT = TypeVar("EvaluationT")
-
-
-class Evaluation(Protocol):
-    score: float
-
-
-class NodeStatus(str, Enum):
-    PENDING = "pending"
-    RUNNING = "running"
-    EXPANDED = "expanded"
-    FAILED = "failed"
-    SUCCEEDED = "succeeded"
-    DEAD_END = "dead_end"
-    EXHAUSTED = "exhausted"
-    LIMIT_REACHED = "limit_reached"
-
-
-class CandidateGenerator(Protocol[StateT]):
-    def generate(self, state: StateT, problem: Any) -> list[Any]: ...
-
-
-class StateEvaluator(Protocol[StateT]):
-    def evaluate(
-        self, states: Sequence[StateT], problem: Any
-    ) -> Sequence[Evaluation]: ...
-
-
-class StateVerifier(Protocol[StateT]):
-    def verify(self, state: StateT, problem: Any) -> bool | None: ...
-
-
-@dataclass(frozen=True, slots=True)
-class SearchLimits:
-    max_expansions: int = 100
-    max_nodes: int = 1000
-    max_depth: int = 20
-
-    def __post_init__(self) -> None:
-        if self.max_expansions < 0 or self.max_nodes < 1 or self.max_depth < 0:
-            raise ValueError("Search limits must be non-negative (max_nodes >= 1).")
-
-
-@dataclass(frozen=True, slots=True)
-class SearchResult(Generic[StateT]):
-    solution: StateT | None
-    graph: nx.DiGraph
-    success: bool
-    solution_node: str | None
-    expansions: int
-    reason: str
-
-
-@dataclass(order=True, frozen=True, slots=True)
-class _QueueEntry:
-    priority: float
-    sequence: int
-    node_id: str = field(compare=False)
-
-
-class PriorityQueue:
-    """Max-priority queue; ties are resolved FIFO."""
-
-    def __init__(self) -> None:
-        self._heap: list[_QueueEntry] = []
-        self._sequence = itertools.count()
-
-    def push(self, node_id: str, score: float) -> None:
-        if not math.isfinite(score):
-            raise ValueError(f"Score must be finite, got {score!r}.")
-        heapq.heappush(
-            self._heap,
-            _QueueEntry(priority=-score, sequence=next(self._sequence), node_id=node_id),
-        )
-
-    def pop_best(self) -> str:
-        if not self._heap:
-            raise IndexError("PriorityQueue is empty.")
-        return heapq.heappop(self._heap).node_id
-
-    def is_empty(self) -> bool:
-        return not self._heap
-
-    def __len__(self) -> int:
-        return len(self._heap)
-
-
-class ReasoningGraph:
-    """Stores all explored and pending states, including failed alternatives."""
-
-    def __init__(self) -> None:
-        self.graph = nx.DiGraph()
-
-    def add_root(self, state: Any) -> None:
-        self.graph.add_node(
-            "root", state=state, score=0.0, depth=0,
-            status=NodeStatus.PENDING.value, label="Root",
-        )
-
-    def add_child(
-        self, node_id: str, parent_id: str, state: Any, score: float, depth: int
-    ) -> None:
-        self.graph.add_node(
-            node_id, state=state, score=score, depth=depth,
-            status=NodeStatus.PENDING.value, label=str(state)[:80],
-        )
-        self.graph.add_edge(parent_id, node_id)
-
-    def set_status(self, node_id: str, status: NodeStatus) -> None:
-        self.graph.nodes[node_id]["status"] = status.value
-
-    def get_reasoning_path(self, node_id: str) -> list[Any]:
-        if node_id not in self.graph:
-            raise KeyError(f"Unknown node: {node_id}")
-        path: list[Any] = []
-        current = node_id
-        while current != "root":
-            path.append(self.graph.nodes[current]["state"])
-            parents = list(self.graph.predecessors(current))
-            if len(parents) != 1:
-                raise ValueError(f"Expected exactly one parent for {current!r}.")
-            current = parents[0]
-        return list(reversed(path))
-
 
 class GlobalBestFirstSearch(Generic[StateT]):
     """Expand the globally highest-scoring pending state until verified or exhausted."""
