@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from typing import Generic, TypeVar
 import networkx as nx
 
-StateT = TypeVar("StateT")
+from .state import HashableState
+
+StateT = TypeVar("StateT", bound=HashableState)
 
 @dataclass(frozen=True, slots=True)
 class SearchResult(Generic[StateT]):
