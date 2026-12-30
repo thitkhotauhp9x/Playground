@@ -7,7 +7,7 @@ from typing import Any, Generic, Sequence, TypeVar
 
 from .base_candidate import BaseCandidate
 from .candidate_generator import CandidateGenerator
-from .evaluation import Evaluation
+from .evaluation import BaseEvaluation
 from .node_status import NodeStatus
 from .priority_queue import PriorityQueue
 from .reasoning_graph import ReasoningGraph
@@ -37,12 +37,8 @@ class GlobalBestFirstSearch(Generic[StateT]):
         self.reasoning = ReasoningGraph()
 
     @staticmethod
-    def _score(evaluation: Any) -> float:
-        raw_score = getattr(evaluation, "score", evaluation)
-        try:
-            score = float(raw_score)
-        except (TypeError, ValueError) as error:
-            raise ValueError(f"Evaluator returned a non-numeric score: {raw_score!r}") from error
+    def _score(evaluation: BaseEvaluation) -> float:
+        score = evaluation.score
         if not math.isfinite(score):
             raise ValueError(f"Evaluator returned a non-finite score: {score!r}")
         return score
@@ -179,7 +175,7 @@ class GlobalBestFirstSearch(Generic[StateT]):
 
     def _evaluate_candidates(
         self, states: Sequence[StateT], problem: Any
-    ) -> Sequence[Evaluation]:
+    ) -> Sequence[BaseEvaluation]:
         evaluations = self.evaluator.evaluate(states, problem)
         if len(evaluations) != len(states):
             raise ValueError(
