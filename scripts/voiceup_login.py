@@ -80,11 +80,6 @@ def main() -> int:
                 return 1
 
             if USERNAME:
-                username_field = page.locator(
-                    'input:not([type="password"]):not([type="hidden"])'
-                ).filter(
-                    has_not=page.locator("input[type=password]")
-                )
                 # Prefer semantically named fields, then common email/phone/text inputs.
                 candidates = [
                     page.get_by_label(re.compile(r"tài khoản|email|số điện thoại|username", re.I)),
@@ -118,7 +113,8 @@ def main() -> int:
                 re.compile(r"đăng xuất|logout|đăng nhập thành công", re.I)
             )
             url_changed = page.url.rstrip("/") != TARGET_URL.rstrip("/")
-            success = url_changed or not password_still_visible or visible(success_marker)
+            # Do not treat a redirect alone as proof: failed logins can also redirect.
+            success = visible(success_marker) or (url_changed and not password_still_visible)
 
             if success:
                 print("LOGIN_RESULT=success")
