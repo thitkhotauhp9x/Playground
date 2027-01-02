@@ -1,0 +1,63 @@
+name: Voice Up Playwright Login
+
+on:
+  workflow_dispatch:
+    inputs:
+      login_url:
+        description: "Voice Up page to open"
+        required: true
+        default: "https://hoc.trungvoice.com/voiceupk12"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voiceup-playwright-login
+  cancel-in-progress: false
+
+jobs:
+  login:
+    name: Log in to Voice Up with Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VOICEUP_LOGIN_URL: ${{ inputs.login_url }}
+      VOICEUP_USERNAME: ${{ secrets.VOICEUP_USERNAME }}
+      VOICEUP_PASSWORD: ${{ secrets.VOICEUP_PASSWORD }}
+      PLAYWRIGHT_TIMEOUT_MS: "20000"
+      ARTIFACT_DIR: artifacts/voiceup
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Validate credentials
+        shell: bash
+        run: |
+          if [ -z "$VOICEUP_PASSWORD" ]; then
+            echo "::error::Add VOICEUP_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Run Voice Up login
+        run: python scripts/voiceup_login.py
+
+      - name: Upload diagnostic screenshot
+        if: failure() && hashFiles('artifacts/voiceup/*.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: voiceup-login-diagnostics
+          path: artifacts/voiceup/*.png
+          retention-days: 3
